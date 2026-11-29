@@ -96,17 +96,20 @@ static int load_config(analytics_config_t *c, json_object *o, const char *prefix
     return 0;
 }
 
-/* Returns 1 if topic is a tns1 topic. One child topic may be an extension topic
- * in the description namespace (WS-Topics 6.1), like tns1:RuleEngine/ai:Event.
+/* Returns 1 if topic is a tns1 topic with at most 3 levels, the most GetEventProperties
+ * renders. One child topic may be an extension topic in the description namespace
+ * (WS-Topics 6.1), like tns1:RuleEngine/ai:Event.
  * A namespace appears only once in a topic path. */
 static int is_topic(const char *topic, const char *prefix)
 {
     const char *s, *end, *c;
-    int ext = 0;
+    int ext = 0, levels = 0;
 
     if (!is_plain(topic, MAX_DESC_NAME) || (strncmp(topic, "tns1:", 5) != 0))
         return 0;
     for (s = topic + 5; ; s = end + 1) {
+        if (++levels > 3)
+            return 0;
         end = s + strcspn(s, "/");
         c = memchr(s, ':', end - s);
         if (c != NULL) {
@@ -289,6 +292,9 @@ int analytics_desc_load(analytics_desc_t *desc, const char *file)
             (strcmp(desc->ns_prefix, "tt") == 0) || (strcmp(desc->ns_prefix, "tr2") == 0) ||
             (strcmp(desc->ns_prefix, "tan") == 0) || (strcmp(desc->ns_prefix, "tds") == 0) ||
             (strcmp(desc->ns_prefix, "xsd") == 0) || (strcmp(desc->ns_prefix, "tns1") == 0) ||
+            (strcmp(desc->ns_prefix, "tev") == 0) || (strcmp(desc->ns_prefix, "wsnt") == 0) ||
+            (strcmp(desc->ns_prefix, "wstop") == 0) || (strcmp(desc->ns_prefix, "wsa") == 0) ||
+            (strcmp(desc->ns_prefix, "wsa5") == 0) || (strcmp(desc->ns_prefix, "SOAP-ENV") == 0) ||
             !is_value(desc->ns_uri, MAX_DESC_VALUE) || (desc->ns_uri[0] == '\0') ||
             (strchr(desc->ns_uri, ' ') != NULL) || is_reserved_namespace(desc->ns_uri)) {
         log_error("Invalid namespace in analytics file %s", file);

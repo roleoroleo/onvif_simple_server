@@ -698,7 +698,7 @@ SetSynchronizationPoint runs `sync_point_command` (see Media2 above).
 - `namespace` is required. Without a valid one the file is ignored.
 - The `uri` has at most 160 characters, no spaces, no control characters and no `%`. The `prefix` has at most 32 characters.
 - The `uri` is not the `xml` or `xmlns` namespace URI.
-- The prefixes `tt`, `tr2`, `tan`, `tds`, `xsd`, `tns1` and `xml...` are reserved.
+- The prefixes `tt`, `tr2`, `tan`, `tds`, `xsd`, `tns1`, `tev`, `wsnt`, `wstop`, `wsa`, `wsa5`, `SOAP-ENV` and `xml...` are reserved.
 - Each `type` is a QName with the namespace prefix. A rule type may also be an ONVIF type like `tt:ObjectDetection`.
 - Each module is a fixed instance with a unique `name`.
 - Modules of the same type share the description, messages and sample frame of the first one.
