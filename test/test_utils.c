@@ -190,6 +190,8 @@ static event_t test_events[] = {
     { "tns1:RuleEngine/ai:Violation/ai:Zone1", "Source", "xsd:string", "VideoSourceToken", "/tmp/m" },
     { "tns1:RuleEngine/aii:Violation", "Source", "xsd:string", "VideoSourceToken", "/tmp/n" },
     { "tns1:RuleEngine/ai:Violation/", "Source", "xsd:string", "VideoSourceToken", "/tmp/o" },
+    { "tns1:RuleEngine/MyRuleDetector/PeopleDetect/Zone1", "Source", "xsd:string", "VideoSourceToken", "/tmp/p" },
+    { "tns1:RuleEngine/ai:Violation/Zone1/Area1", "Source", "xsd:string", "VideoSourceToken", "/tmp/q" },
 };
 
 static void test_event_description(void)
@@ -480,6 +482,8 @@ static const char *desc_full =
     "        { \"topic\": \"tns1:RuleEngine/ai:Violation/ai:Zone1\" },"
     "        { \"topic\": \"tns1:RuleEngine/aii:Violation\" },"
     "        { \"topic\": \"tns1:RuleEngine/ai:Violation/\" },"
+    "        { \"topic\": \"tns1:RuleEngine/MyRuleDetector/PeopleDetect/Zone1\" },"
+    "        { \"topic\": \"tns1:RuleEngine/ai:Violation/Zone1/Area1\" },"
     "        { \"topic\": \"ai:Other/Topic\" },"
     "        { \"no_topic\": 1 }"
     "      ],"
@@ -546,6 +550,7 @@ static void test_analytics_desc(void)
               m->messages_num == 5 && m->messages[0] == 0 && m->messages[1] == 2 && m->messages[2] == 3);
         CHECK("analytics desc: one child topic level in the description namespace",
               m->messages_num == 5 && m->messages[3] == 7 && m->messages[4] == 11);
+        CHECK("analytics desc: topics with more than 3 levels skipped", m->messages_num == 5);
         CHECK("analytics desc: sample frame file",
               m->sample_frame_file != NULL && strcmp(m->sample_frame_file, "/tmp/frame.xml") == 0);
         CHECK("analytics desc: second instance of a type",
@@ -577,6 +582,20 @@ static void test_analytics_desc(void)
     ret = load_desc(&d, "{ \"namespace\": { \"prefix\": \"tt\", \"uri\": \"http://example.invalid/a\" } }");
     CHECK("analytics desc: reserved prefix", ret == -1);
     analytics_desc_free(&d);
+    {
+        static const char *event_prefixes[] = { "tev", "wsnt", "wstop", "wsa", "wsa5", "SOAP-ENV" };
+        int reserved = 1;
+
+        for (i = 0; i < (int) (sizeof(event_prefixes) / sizeof(event_prefixes[0])); i++) {
+            snprintf(json, sizeof(json),
+                     "{ \"namespace\": { \"prefix\": \"%s\", \"uri\": \"http://example.invalid/a\" } }",
+                     event_prefixes[i]);
+            if (load_desc(&d, json) != -1)
+                reserved = 0;
+            analytics_desc_free(&d);
+        }
+        CHECK("analytics desc: event template prefixes reserved", reserved);
+    }
     ret = load_desc(&d, "{ \"namespace\": { \"prefix\": \"xmlai\", \"uri\": \"http://example.invalid/a\" } }");
     CHECK("analytics desc: xml prefix", ret == -1);
     analytics_desc_free(&d);
