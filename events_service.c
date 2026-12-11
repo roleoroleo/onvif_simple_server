@@ -497,6 +497,7 @@ int events_pull_messages()
 int events_subscribe()
 {
     const char *address;
+    const unsigned char *c;
     const char *element;
     const char *itt;
     const char *te;
@@ -523,6 +524,16 @@ int events_subscribe()
         log_error("No Address element for Subscribe method");
         send_fault("events_service", "Receiver", "wsrf-rw:ResourceUnknownFault", "wsrf-rw:ResourceUnknownFault", "Resource unknown", "");
         return -1;
+    }
+
+    /* onvif_notify_server copies the address into its request line,
+     * which must stay a single line without spaces */
+    for (c = (const unsigned char *) address; *c != '\0'; c++) {
+        if ((*c <= 0x20) || (*c == 0x7f)) {
+            log_error("Subscribe callback URL rejected (control character or space)");
+            send_fault("events_service", "Sender", "ter:InvalidArgVal", "ter:InvalidArgVal", "Invalid argument", "Callback address must not contain control characters or spaces");
+            return -2;
+        }
     }
 
     /* onvif_notify_server sends plain HTTP only */
