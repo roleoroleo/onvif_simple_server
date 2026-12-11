@@ -497,6 +497,7 @@ int events_pull_messages()
 int events_subscribe()
 {
     const char *address;
+    const unsigned char *c;
     const char *element;
     const char *itt;
     const char *te;
@@ -525,9 +526,31 @@ int events_subscribe()
         return -1;
     }
 
+    /* onvif_notify_server copies the address into its request line,
+     * which must stay a single line without spaces */
+    for (c = (const unsigned char *) address; *c != '\0'; c++) {
+        if ((*c <= 0x20) || (*c == 0x7f)) {
+            log_error("Subscribe callback URL rejected (control character or space)");
+            send_fault("events_service", "Sender", "ter:InvalidArgVal", "ter:InvalidArgVal", "Invalid argument", "Callback address must not contain control characters or spaces");
+            return -2;
+        }
+    }
+
+    /* onvif_notify_server takes the host from the first characters after
+     * "://" and does not skip user information */
+    {
+        const char *host_start = strstr(address, "://");
+        host_start = (host_start != NULL) ? host_start + 3 : address;
+        if (memchr(host_start, '@', strcspn(host_start, "/")) != NULL) {
+            log_error("Subscribe callback URL rejected (user information)");
+            send_fault("events_service", "Sender", "ter:InvalidArgVal", "ter:InvalidArgVal", "Invalid argument", "Callback address must not contain user information");
+            return -2;
+        }
+    }
+
     /* onvif_notify_server sends plain HTTP only */
-    if (strncasecmp(address, "https://", 8) == 0) {
-        log_error("Subscribe callback URL rejected (https not supported): %s", address);
+    if (strncasecmp(address, "http://", 7) != 0) {
+        log_error("Subscribe callback URL rejected (not http): %s", address);
         send_fault("events_service", "Sender", "ter:InvalidArgVal", "ter:InvalidArgVal", "Invalid argument", "Callback address must use http");
         return -2;
     }
@@ -537,12 +560,7 @@ int events_subscribe()
      * receivers; allowing them enables SSRF or traffic amplification. */
     {
         const char *host_start = strstr(address, "://");
-        const char *at;
         host_start = (host_start != NULL) ? host_start + 3 : address;
-        /* Skip RFC 3986 userinfo ("user@host") to prevent bypass via
-         * e.g. "http://evil.com@127.0.0.1/" */
-        at = strchr(host_start, '@');
-        if (at != NULL) host_start = at + 1;
         if (/* IPv4 loopback */
                 (strncmp(host_start, "127.", 4) == 0) ||
                 /* hostname loopback */
