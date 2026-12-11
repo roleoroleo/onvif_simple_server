@@ -26,6 +26,7 @@
 #include <arpa/inet.h>
 #include <netdb.h>
 #include <time.h>
+#include <sys/time.h>
 #include <signal.h>
 #include <poll.h>
 #include <sys/inotify.h>
@@ -300,6 +301,7 @@ int send_notify(char *reference, int alarm_index, time_t e_time, char *property,
     int sockfd;
     char utctime[32];
     struct addrinfo hints, *res;
+    struct timeval tv = { 10, 0 };
     const char *p;
     size_t hlen;
 
@@ -381,6 +383,9 @@ int send_notify(char *reference, int alarm_index, time_t e_time, char *property,
         freeaddrinfo(res);
         return -2;
     }
+
+    /* Bounds connect() and send(): the semaphore is held meanwhile */
+    setsockopt(sockfd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
 
     if (connect(sockfd, res->ai_addr, res->ai_addrlen) != 0) {
         log_error("Connection failed to %s:%d", host, port);
