@@ -82,15 +82,10 @@ int events_create_pull_point_subscription()
     char iso_str_2[21];
     int i, subscription_id, sub_index;
 
-    char my_port[8];
     char events_service_address[MAX_LEN];
     topic_expressions_t *topic_expression;
 
     log_info("CreatePullPointSubscription received");
-
-    my_port[0] = '\0';
-    if (service_ctx.port != 80)
-        snprintf(my_port, sizeof(my_port), ":%d", service_ctx.port);
 
     // TopicExpression filter is supported
     element = get_element("Filter", "Body");
@@ -173,7 +168,7 @@ int events_create_pull_point_subscription()
     sem_memory_post();
     destroy_shared_memory((void *) subs_evts, 0);
 
-    snprintf(events_service_address, sizeof(events_service_address), "http://%s%s/onvif/events_service?sub=%d", service_ctx.address_url, my_port, subscription_id);
+    snprintf(events_service_address, sizeof(events_service_address), "%s/onvif/events_service?sub=%d", service_ctx.base_url, subscription_id);
 
     to_iso_date(iso_str, sizeof(iso_str), now);
     to_iso_date(iso_str_2, sizeof(iso_str_2), expire_time);
@@ -333,7 +328,7 @@ int events_pull_messages()
     // Initialize subs_evts to NULL to prevent crashes in error paths
     subs_evts = NULL;
 
-    // Subscription manager replies to address http://%s%s/onvif/events_service?sub=%d
+    // Subscription manager replies to address %s/onvif/events_service?sub=%d
     log_info("PullMessages request received");
 
     // Get parameters from query string
@@ -509,14 +504,9 @@ int events_subscribe()
     int i, subsel;
     int subscription_id, sub_index;
 
-    char my_port[8];
     char events_service_address[MAX_LEN];
 
     log_info("Subscribe request received");
-
-    my_port[0] = '\0';
-    if (service_ctx.port != 80)
-        snprintf(my_port, sizeof(my_port), ":%d", service_ctx.port);
 
     address = get_element("Address", "Body");
     if (address == NULL) {
@@ -628,7 +618,7 @@ int events_subscribe()
     sem_memory_post();
     destroy_shared_memory((void *) subs_evts, 0);
 
-    snprintf(events_service_address, sizeof(events_service_address), "http://%s%s/onvif/events_service?sub=%d", service_ctx.address_url, my_port, subscription_id);
+    snprintf(events_service_address, sizeof(events_service_address), "%s/onvif/events_service?sub=%d", service_ctx.base_url, subscription_id);
 
     gen_uuid(msg_uuid);
 
@@ -676,7 +666,7 @@ int events_renew()
     char *sub_id_s;
     int sub_id, sub_index;
 
-    // Subscription manager replies to address http://%s%s/onvif/events_service?sub=%d
+    // Subscription manager replies to address %s/onvif/events_service?sub=%d
     log_info("Renew request received");
 
     // Get parameters from query string
@@ -869,7 +859,7 @@ int events_unsubscribe()
     int sub_id, sub_index;
     int i;
 
-    // Subscription manager replies to address http://%s%s/onvif/events_service?sub=%d
+    // Subscription manager replies to address %s/onvif/events_service?sub=%d
     log_info("Unsubscribe request received");
 
     // Get parameters from query string
@@ -942,7 +932,7 @@ int events_set_synchronization_point()
     char *sub_id_s;
     int sub_id, sub_index;
 
-    // Subscription manager replies to address http://%s%s/onvif/events_service?sub=%d
+    // Subscription manager replies to address %s/onvif/events_service?sub=%d
 
     // Get parameters from query string
     get_from_query_string(&qs_string, &qs_size, "sub");

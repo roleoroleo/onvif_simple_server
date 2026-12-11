@@ -147,6 +147,7 @@ typedef struct {
     char device_uuid[37];   /* stable MAC-based UUID v5 */
     char address[46];       /* resolved local IP (plain, no scope ID) */
     char address_url[48];   /* URL-safe: IPv6 wrapped in [...] */
+    char base_url[256];     /* "scheme://host[:port]" for addresses in replies */
 
     char *ifs;
 
