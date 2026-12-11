@@ -536,6 +536,18 @@ int events_subscribe()
         }
     }
 
+    /* onvif_notify_server takes the host from the first characters after
+     * "://" and does not skip user information */
+    {
+        const char *host_start = strstr(address, "://");
+        host_start = (host_start != NULL) ? host_start + 3 : address;
+        if (memchr(host_start, '@', strcspn(host_start, "/")) != NULL) {
+            log_error("Subscribe callback URL rejected (user information)");
+            send_fault("events_service", "Sender", "ter:InvalidArgVal", "ter:InvalidArgVal", "Invalid argument", "Callback address must not contain user information");
+            return -2;
+        }
+    }
+
     /* onvif_notify_server sends plain HTTP only */
     if (strncasecmp(address, "https://", 8) == 0) {
         log_error("Subscribe callback URL rejected (https not supported): %s", address);
@@ -548,12 +560,7 @@ int events_subscribe()
      * receivers; allowing them enables SSRF or traffic amplification. */
     {
         const char *host_start = strstr(address, "://");
-        const char *at;
         host_start = (host_start != NULL) ? host_start + 3 : address;
-        /* Skip RFC 3986 userinfo ("user@host") to prevent bypass via
-         * e.g. "http://evil.com@127.0.0.1/" */
-        at = strchr(host_start, '@');
-        if (at != NULL) host_start = at + 1;
         if (/* IPv4 loopback */
                 (strncmp(host_start, "127.", 4) == 0) ||
                 /* hostname loopback */
