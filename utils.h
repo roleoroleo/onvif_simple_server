@@ -153,6 +153,8 @@ int get_mac_by_addr(const char *addr_str, uint8_t mac_out[6]);
 int detect_outbound_address_v6(char *addr_str, size_t len, unsigned int *if_idx_out);
 int get_ip6_address(char *addr_str, size_t len, const char *if_name);
 int detect_local_address(const char *remote_addr, char *local_addr, size_t len);
+int build_base_url(char *out, size_t len, const char *host, const char *https,
+                   const char *server_port, const char *address_url, int conf_port);
 void gen_uuid_v5_mac(char *uuid_str, const uint8_t mac[6]);
 int get_from_query_string(char **ret, int *ret_size, char *par);
 int set_video_codec(char *buffer, int buffer_len, int codec, int ver);

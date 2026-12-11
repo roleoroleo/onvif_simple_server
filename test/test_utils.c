@@ -731,6 +731,77 @@ static void test_analytics_desc(void)
 }
 
 /* -------------------------------------------------------------------------
+ * Test: build_base_url
+ * ---------------------------------------------------------------------- */
+static void test_base_url(void)
+{
+    struct {
+        const char *desc, *host, *https, *server_port, *address_url;
+        int conf_port;
+        const char *expected;
+    } cases[] = {
+        { "no Host, http, port 80", NULL, NULL, NULL, "192.168.1.10", 80, "http://192.168.1.10" },
+        { "no Host, http, conf port", NULL, NULL, "8443", "192.168.1.10", 8080, "http://192.168.1.10:8080" },
+        { "no Host, https, SERVER_PORT", NULL, "on", "8443", "192.168.1.10", 8080, "https://192.168.1.10:8443" },
+        { "no Host, https, port 443", NULL, "on", "443", "[fd00::1]", 8080, "https://[fd00::1]" },
+        { "no Host, https, no SERVER_PORT", NULL, "ON", NULL, "192.168.1.10", 8080, "https://192.168.1.10" },
+        { "no Host, https, bad SERVER_PORT", NULL, "on", "84x", "192.168.1.10", 8080, "https://192.168.1.10" },
+        { "HTTPS not on", NULL, "off", "8443", "192.168.1.10", 80, "http://192.168.1.10" },
+        { "Host IPv4 with port", "10.0.0.5:8080", NULL, "8080", "192.168.1.10", 80, "http://10.0.0.5:8080" },
+        { "Host name, https", "cam.example:8443", "on", "8443", "192.168.1.10", 8080, "https://cam.example:8443" },
+        { "Host IPv6 with port", "[fd00::5]:8443", "on", "8443", "192.168.1.10", 8080, "https://[fd00::5]:8443" },
+        { "Host without port, conf port", "127.0.0.1", NULL, "8080", "192.168.1.10", 8080, "http://127.0.0.1:8080" },
+        { "Host without port, port 80", "cam.example", NULL, "80", "192.168.1.10", 80, "http://cam.example" },
+        { "Host without port, https", "cam.example", "on", "8443", "192.168.1.10", 8080, "https://cam.example:8443" },
+        { "Host without port, https 443", "[fd00::5]", "on", "443", "192.168.1.10", 8080, "https://[fd00::5]" },
+        { "Host with default port", "a:80", NULL, NULL, "192.168.1.10", 8080, "http://a:80" },
+        { "Host with XML chars", "a<b>:80", NULL, NULL, "192.168.1.10", 80, "http://192.168.1.10" },
+        { "Host with quote", "a\"b", NULL, NULL, "192.168.1.10", 80, "http://192.168.1.10" },
+        { "Host with path", "a/b", NULL, NULL, "192.168.1.10", 80, "http://192.168.1.10" },
+        { "Host empty", "", NULL, NULL, "192.168.1.10", 80, "http://192.168.1.10" },
+        { "Host port 0", "a:0", NULL, NULL, "192.168.1.10", 80, "http://192.168.1.10" },
+        { "Host port too big", "a:65536", NULL, NULL, "192.168.1.10", 80, "http://192.168.1.10" },
+        { "Host port sign", "a:+80", NULL, NULL, "192.168.1.10", 80, "http://192.168.1.10" },
+        { "Host empty port", "a:", NULL, NULL, "192.168.1.10", 80, "http://192.168.1.10" },
+        { "Host IPv6 zone", "[fe80::1%25eth0]", NULL, NULL, "192.168.1.10", 80, "http://192.168.1.10" },
+        { "Host IPv6 unclosed", "[fd00::5", NULL, NULL, "192.168.1.10", 80, "http://192.168.1.10" },
+        { "Host userinfo", "u@a", NULL, NULL, "192.168.1.10", 80, "http://192.168.1.10" },
+        { "bad Host with port, conf port", "a<b>:81", NULL, NULL, "192.168.1.10", 8080, "http://192.168.1.10:8080" },
+    };
+    char out[256], desc[96];
+    unsigned int i;
+    int ret;
+
+    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        ret = build_base_url(out, sizeof(out), cases[i].host, cases[i].https,
+                             cases[i].server_port, cases[i].address_url, cases[i].conf_port);
+        snprintf(desc, sizeof(desc), "base_url: %s", cases[i].desc);
+        CHECK(desc, (ret == 0) && (strcmp(out, cases[i].expected) == 0));
+    }
+
+    {
+        char longhost[300];
+        memset(longhost, 'a', sizeof(longhost) - 1);
+        longhost[sizeof(longhost) - 1] = '\0';
+        ret = build_base_url(out, sizeof(out), longhost, NULL, NULL, "192.168.1.10", 80);
+        CHECK("base_url: Host too long falls back", (ret == 0) && (strcmp(out, "http://192.168.1.10") == 0));
+
+        /* 241 chars + "https://" + ":8443" fit in 256, 242 chars fall back */
+        longhost[241] = '\0';
+        ret = build_base_url(out, sizeof(out), longhost, "on", "8443", "192.168.1.10", 8080);
+        CHECK("base_url: Host at length limit is used", (ret == 0) && (strncmp(out, "https://aaa", 11) == 0) &&
+              (strcmp(out + strlen(out) - 5, ":8443") == 0));
+        longhost[241] = 'a';
+        longhost[242] = '\0';
+        ret = build_base_url(out, sizeof(out), longhost, "on", "8443", "192.168.1.10", 8080);
+        CHECK("base_url: Host over length limit falls back", (ret == 0) && (strcmp(out, "https://192.168.1.10:8443") == 0));
+    }
+
+    ret = build_base_url(out, 10, NULL, NULL, NULL, "192.168.1.10", 80);
+    CHECK("base_url: too small buffer fails", ret == -1);
+}
+
+/* -------------------------------------------------------------------------
  * main
  * ---------------------------------------------------------------------- */
 int main(void)
@@ -741,6 +812,8 @@ int main(void)
     test_determinism();
     test_buffer_canary();
     test_cat_n();
+    printf("=== test_utils: base URL ===\n");
+    test_base_url();
     printf("=== test_utils: analytics description ===\n");
     test_xml_checks();
     test_read_file();
