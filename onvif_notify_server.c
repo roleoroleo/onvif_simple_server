@@ -22,6 +22,7 @@
 #include <sys/stat.h>
 #include <sys/ioctl.h>
 #include <net/if.h>
+#include <netinet/in.h>
 #include <arpa/inet.h>
 #include <netdb.h>
 #include <time.h>
@@ -261,6 +262,28 @@ static long render_described_notify(char *out, size_t cap, int alarm_index, cons
     return size + n;
 }
 
+/* Loopback, "this network" (0/8), multicast and 255/8 */
+static int is_refused_ipv4(uint32_t a)
+{
+    return ((a >> 24) == 127) || ((a >> 24) == 0) || ((a >> 28) == 0xe) || ((a >> 24) == 255);
+}
+
+/* Subscribe checks the callback host as text. Host names and other
+ * spellings of an address are only resolved here, so check the result. */
+static int is_refused_callback_addr(const struct sockaddr *sa)
+{
+    if (sa->sa_family == AF_INET)
+        return is_refused_ipv4(ntohl(((const struct sockaddr_in *) sa)->sin_addr.s_addr));
+    if (sa->sa_family == AF_INET6) {
+        const struct in6_addr *a6 = &((const struct sockaddr_in6 *) sa)->sin6_addr;
+        if (IN6_IS_ADDR_V4MAPPED(a6))
+            return is_refused_ipv4(((uint32_t) a6->s6_addr[12] << 24) | ((uint32_t) a6->s6_addr[13] << 16) |
+                                   ((uint32_t) a6->s6_addr[14] << 8) | a6->s6_addr[15]);
+        return IN6_IS_ADDR_LOOPBACK(a6) || IN6_IS_ADDR_UNSPECIFIED(a6) || IN6_IS_ADDR_MULTICAST(a6);
+    }
+    return 1;
+}
+
 int send_notify(char *reference, int alarm_index, time_t e_time, char *property, char *value)
 {
     char host[256];     /* bare host for getaddrinfo (no brackets) */
@@ -344,6 +367,11 @@ int send_notify(char *reference, int alarm_index, time_t e_time, char *property,
     hints.ai_socktype = SOCK_STREAM;
     if (getaddrinfo(host, port_str, &hints, &res) != 0) {
         log_error("Cannot resolve callback host: %s", host);
+        return -1;
+    }
+    if (is_refused_callback_addr(res->ai_addr)) {
+        log_error("Callback host %s resolves to a refused address", host);
+        freeaddrinfo(res);
         return -1;
     }
 
