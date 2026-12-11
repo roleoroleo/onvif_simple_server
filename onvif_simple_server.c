@@ -342,7 +342,11 @@ int main(int argc, char ** argv)
     static char input_buffer[16 * 1024];
     char* input = input_buffer;
     log_debug("Static buffer allocated, input pointer points to %p", input);
+    /* fread() waits for EOF: a client that sends less than it announced
+     * would keep the process forever */
+    alarm(10);
     input_size = fread(input, 1, 16 * 1024 * sizeof(char), stdin);
+    alarm(0);
     if (input_size == 0) {
         log_fatal("Error: input is empty");
         fclose(fLog);
