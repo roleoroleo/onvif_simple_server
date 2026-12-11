@@ -408,6 +408,10 @@ int main(int argc, char **argv)
     }
 
     fLog = fopen(DEFAULT_LOG_FILE, "w");
+    if (fLog == NULL) {
+        fprintf(stderr, "Unable to open log file %s\n", DEFAULT_LOG_FILE);
+        exit(EXIT_FAILURE);
+    }
     log_add_fp(fLog, debug);
     log_set_level(debug);
     log_set_quiet(1);
