@@ -525,6 +525,13 @@ int events_subscribe()
         return -1;
     }
 
+    /* onvif_notify_server sends plain HTTP only */
+    if (strncasecmp(address, "https://", 8) == 0) {
+        log_error("Subscribe callback URL rejected (https not supported): %s", address);
+        send_fault("events_service", "Sender", "ter:InvalidArgVal", "ter:InvalidArgVal", "Invalid argument", "Callback address must use http");
+        return -2;
+    }
+
     /* Reject callback URLs targeting loopback, multicast, broadcast, or the
      * unspecified address.  None of these are valid ONVIF notification
      * receivers; allowing them enables SSRF or traffic amplification. */
