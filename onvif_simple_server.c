@@ -177,6 +177,18 @@ int main(int argc, char ** argv)
         snprintf(conf_file, sizeof(conf_file_buffer), "%s", DEFAULT_JSON_CONF_FILE);
     }
 
+    /* A web server may pass a query without "=" as command line
+     * arguments (RFC 3875 section 4.4), so options could come from
+     * the request. The server never uses such a query. */
+    tmp = getenv("QUERY_STRING");
+    if ((tmp != NULL) && (tmp[0] != '\0') && (strchr(tmp, '=') == NULL)) {
+        fprintf(stdout, "Status: 400 Bad Request\r\n");
+        fprintf(stdout, "Content-Length: 0\r\n");
+        fprintf(stdout, "Connection: close\r\n\r\n");
+        fclose(fLog);
+        exit(EXIT_FAILURE);
+    }
+
     while (1) {
         static struct option long_options[] =
         {
