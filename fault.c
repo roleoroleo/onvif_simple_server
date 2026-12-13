@@ -49,14 +49,10 @@ int send_fault(char *service, char *rec_send, char *subcode, char *subcode_ex, c
     char msg_uuid[UUID_LEN + 1];
     char device_address[MAX_LEN];
     char service_address[MAX_LEN];
-    char port[8];
     char *cap;
 
-    port[0] = '\0';
-    if (service_ctx.port != 80)
-        snprintf(port, sizeof(port), ":%d", service_ctx.port);
-    snprintf(device_address, sizeof(device_address), "http://%s%s/onvif", service_ctx.address_url, port);
-    snprintf(service_address, sizeof(service_address), "http://%s%s/onvif/%s", service_ctx.address_url, port, service);
+    snprintf(device_address, sizeof(device_address), "%s/onvif", service_ctx.base_url);
+    snprintf(service_address, sizeof(service_address), "%s/onvif/%s", service_ctx.base_url, service);
 
     gen_uuid(msg_uuid);
 

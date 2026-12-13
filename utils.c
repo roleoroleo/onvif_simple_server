@@ -1803,6 +1803,72 @@ int detect_local_address(const char *remote_addr, char *local_addr, size_t len)
         return connect_trick_v4(clean, local_addr, len);
 }
 
+/* Accepts "[v6]" or a DNS name / IPv4 address, with an optional ":port".
+ * The value goes into XML replies, so no other characters are allowed.
+ * Returns 0 if invalid, 1 if valid without port, 2 if valid with port. */
+static int check_host_header(const char *host)
+{
+    const char *p = host;
+    size_t n;
+    long port;
+    char *end;
+
+    if (*p == '[') {
+        n = strspn(p + 1, "0123456789abcdefABCDEF:.");
+        if ((n == 0) || (p[n + 1] != ']'))
+            return 0;
+        p += n + 2;
+    } else {
+        n = strspn(p, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-");
+        if (n == 0)
+            return 0;
+        p += n;
+    }
+    if (*p == '\0')
+        return 1;
+    if ((*p != ':') || !isdigit((unsigned char) p[1]))
+        return 0;
+    errno = 0;
+    port = strtol(p + 1, &end, 10);
+    return ((errno == 0) && (*end == '\0') && (port >= 1) && (port <= 65535)) ? 2 : 0;
+}
+
+/* Base of the addresses in the replies ("scheme://host[:port]"): the host
+ * the client used (Host header), else the local address. The port comes
+ * from the Host header, else from the server (conf port, or SERVER_PORT
+ * for HTTPS). */
+int build_base_url(char *out, size_t len, const char *host, const char *https,
+                   const char *server_port, const char *address_url, int conf_port)
+{
+    int tls = (https != NULL) && (strcasecmp(https, "on") == 0);
+    const char *scheme = tls ? "https" : "http";
+    int port = conf_port;
+    int host_type = (host != NULL) ? check_host_header(host) : 0;
+    int n;
+
+    /* Room for "https://" and ":65535" */
+    if ((host_type != 0) && (strlen(host) + 15 > len))
+        host_type = 0;
+
+    if (tls) {
+        char *end = NULL;
+        long p = 0;
+        port = 443;
+        if ((server_port != NULL) && isdigit((unsigned char) server_port[0])) {
+            errno = 0;
+            p = strtol(server_port, &end, 10);
+            if ((errno == 0) && (*end == '\0') && (p >= 1) && (p <= 65535))
+                port = (int) p;
+        }
+    }
+
+    if ((host_type == 2) || (port == (tls ? 443 : 80)))
+        n = snprintf(out, len, "%s://%s", scheme, host_type ? host : address_url);
+    else
+        n = snprintf(out, len, "%s://%s:%d", scheme, host_type ? host : address_url, port);
+    return ((n > 0) && ((size_t) n < len)) ? 0 : -1;
+}
+
 void gen_uuid_v5_mac(char *uuid_str, const uint8_t mac[6])
 {
     char name[32];

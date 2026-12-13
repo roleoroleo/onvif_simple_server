@@ -13,6 +13,13 @@ The web service discovery daemon and the notify server daemon are standalone pro
 
 The onvif server instead runs as CGI and therefore needs an http server that supports the CGI standard (for example httpd from busybox).
 
+For HTTPS, let the http server terminate TLS (for example lighttpd with mod_openssl).
+The service addresses in the replies use the host and port from the request's Host header.
+Without them they use the local address and the `port` parameter, or SERVER_PORT (default 443) for HTTPS.
+Behind a reverse proxy, pass the original Host header and, for http, set `port` to the proxy's public port.
+The scheme is https only when the http server that runs the CGI sets HTTPS=on; a separate TLS proxy is not detected.
+Set `snapurl` and the wsd_simple_server `-x` option to https yourself (`%s` there is still the local address).
+
 Simple also means that it does not implement all the functions required and therefore does not fully comply with the Onvif Conformance Test.
 But usually is enough to work with an onvif client.
 

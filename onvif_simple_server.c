@@ -325,6 +325,16 @@ int main(int argc, char ** argv)
     }
     log_info("Completed.");
 
+    if (build_base_url(service_ctx.base_url, sizeof(service_ctx.base_url), getenv("HTTP_HOST"),
+            getenv("HTTPS"), getenv("SERVER_PORT"), service_ctx.address_url, service_ctx.port) != 0) {
+        log_fatal("Unable to build the service address");
+        fclose(fLog);
+        if (conf_file_specified == 1)
+            free(conf_file);
+        exit(EXIT_FAILURE);
+    }
+    log_debug("Base URL: %s", service_ctx.base_url);
+
     tmp = getenv("REQUEST_METHOD");
     if ((tmp == NULL) || (strcmp("POST", tmp) != 0)) {
         fprintf(stdout, "Content-type: text/html\r\n");

@@ -128,24 +128,20 @@ int device_get_services()
     char analytics_service_address[MAX_LEN];
     char analytics_service[1024];
     char media2_configurations[256];
-    char port[8];
     const char *cap;
 
     char ebasesubscription[8], epullpoint[8];
 
     char audio_sources[2], audio_outputs[2], relay_outputs[2];
 
-    port[0] = '\0';
-    if (service_ctx.port != 80)
-        snprintf(port, sizeof(port), ":%d", service_ctx.port);
-    snprintf(device_service_address, sizeof(device_service_address), "http://%s%s/onvif/device_service", service_ctx.address_url, port);
-    snprintf(media_service_address, sizeof(media_service_address), "http://%s%s/onvif/media_service", service_ctx.address_url, port);
-    snprintf(media2_service_address, sizeof(media2_service_address), "http://%s%s/onvif/media2_service", service_ctx.address_url, port);
-    snprintf(ptz_service_address, sizeof(ptz_service_address), "http://%s%s/onvif/ptz_service", service_ctx.address_url, port);
-    snprintf(events_service_address, sizeof(events_service_address), "http://%s%s/onvif/events_service", service_ctx.address_url, port);
-    snprintf(deviceio_service_address, sizeof(deviceio_service_address), "http://%s%s/onvif/deviceio_service", service_ctx.address_url, port);
-    snprintf(imaging_service_address, sizeof(imaging_service_address), "http://%s%s/onvif/imaging_service", service_ctx.address_url, port);
-    snprintf(analytics_service_address, sizeof(analytics_service_address), "http://%s%s/onvif/analytics_service", service_ctx.address_url, port);
+    snprintf(device_service_address, sizeof(device_service_address), "%s/onvif/device_service", service_ctx.base_url);
+    snprintf(media_service_address, sizeof(media_service_address), "%s/onvif/media_service", service_ctx.base_url);
+    snprintf(media2_service_address, sizeof(media2_service_address), "%s/onvif/media2_service", service_ctx.base_url);
+    snprintf(ptz_service_address, sizeof(ptz_service_address), "%s/onvif/ptz_service", service_ctx.base_url);
+    snprintf(events_service_address, sizeof(events_service_address), "%s/onvif/events_service", service_ctx.base_url);
+    snprintf(deviceio_service_address, sizeof(deviceio_service_address), "%s/onvif/deviceio_service", service_ctx.base_url);
+    snprintf(imaging_service_address, sizeof(imaging_service_address), "%s/onvif/imaging_service", service_ctx.base_url);
+    snprintf(analytics_service_address, sizeof(analytics_service_address), "%s/onvif/analytics_service", service_ctx.base_url);
 
     if ((service_ctx.events_enable == EVENTS_PULLPOINT) || (service_ctx.events_enable == EVENTS_BOTH)) {
         snprintf(epullpoint, sizeof(epullpoint), "%s", "true");
@@ -628,7 +624,6 @@ int device_get_capabilities()
     char imaging_capability[MAX_LEN];
     char analytics_service_address[MAX_LEN];
     char analytics_capability[MAX_LEN];
-    char port[8];
     int icategory;
     const char *category;
 
@@ -660,16 +655,13 @@ int device_get_capabilities()
         icategory = 15;
     }
 
-    port[0] = '\0';
-    if (service_ctx.port != 80)
-        snprintf(port, sizeof(port), ":%d", service_ctx.port);
-    snprintf(device_service_address, sizeof(device_service_address), "http://%s%s/onvif/device_service", service_ctx.address_url, port);
-    snprintf(media_service_address, sizeof(media_service_address), "http://%s%s/onvif/media_service", service_ctx.address_url, port);
-    snprintf(ptz_service_address, sizeof(ptz_service_address), "http://%s%s/onvif/ptz_service", service_ctx.address_url, port);
-    snprintf(events_service_address, sizeof(events_service_address), "http://%s%s/onvif/events_service", service_ctx.address_url, port);
-    snprintf(deviceio_service_address, sizeof(deviceio_service_address), "http://%s%s/onvif/deviceio_service", service_ctx.address_url, port);
-    snprintf(imaging_service_address, sizeof(imaging_service_address), "http://%s%s/onvif/imaging_service", service_ctx.address_url, port);
-    snprintf(analytics_service_address, sizeof(analytics_service_address), "http://%s%s/onvif/analytics_service", service_ctx.address_url, port);
+    snprintf(device_service_address, sizeof(device_service_address), "%s/onvif/device_service", service_ctx.base_url);
+    snprintf(media_service_address, sizeof(media_service_address), "%s/onvif/media_service", service_ctx.base_url);
+    snprintf(ptz_service_address, sizeof(ptz_service_address), "%s/onvif/ptz_service", service_ctx.base_url);
+    snprintf(events_service_address, sizeof(events_service_address), "%s/onvif/events_service", service_ctx.base_url);
+    snprintf(deviceio_service_address, sizeof(deviceio_service_address), "%s/onvif/deviceio_service", service_ctx.base_url);
+    snprintf(imaging_service_address, sizeof(imaging_service_address), "%s/onvif/imaging_service", service_ctx.base_url);
+    snprintf(analytics_service_address, sizeof(analytics_service_address), "%s/onvif/analytics_service", service_ctx.base_url);
 
     if ((service_ctx.events_enable == EVENTS_PULLPOINT) || (service_ctx.events_enable == EVENTS_BOTH)) {
         snprintf(epullpoint, sizeof(epullpoint), "%s", "true");
