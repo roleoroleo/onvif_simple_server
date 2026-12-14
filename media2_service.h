@@ -17,6 +17,7 @@
 #ifndef MEDIA2_SERVICE_H
 #define MEDIA2_SERVICE_H
 
+const char *media2_secure_rtsp_streaming();
 int media2_get_service_capabilities();
 int media2_get_profiles();
 int media2_get_video_source_modes();

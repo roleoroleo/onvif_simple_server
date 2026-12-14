@@ -29,6 +29,7 @@
 #include "ezxml_wrapper.h"
 #include "onvif_simple_server.h"
 #include "analytics_service.h"
+#include "media2_service.h"
 
 extern service_context_t service_ctx;
 
@@ -128,6 +129,7 @@ int device_get_services()
     char analytics_service_address[MAX_LEN];
     char analytics_service[1024];
     char media2_configurations[256];
+    const char *secure_rtsp_streaming;
     const char *cap;
 
     char ebasesubscription[8], epullpoint[8];
@@ -177,6 +179,7 @@ int device_get_services()
     build_analytics_service(analytics_service, sizeof(analytics_service), analytics_service_address,
             (cap != NULL) && (strcasecmp(cap, "true") == 0));
     build_media2_configurations(media2_configurations, sizeof(media2_configurations));
+    secure_rtsp_streaming = media2_secure_rtsp_streaming();
     if ((cap != NULL) && (strcasecmp(cap, "true")) == 0) {
         if ((service_ctx.ptz_node.enable == 0) && (service_ctx.adv_enable_media2 == 0)) {
             long size = cat(NULL, "device_service_files/GetServices_with_capabilities_no_ptz_no_media2.xml", 22,
@@ -208,7 +211,7 @@ int device_get_services()
                     "%ANALYTICS_SERVICE%", analytics_service);
 
         } else if ((service_ctx.ptz_node.enable == 0) && (service_ctx.adv_enable_media2 == 1)) {
-            long size = cat(NULL, "device_service_files/GetServices_with_capabilities_no_ptz_media2.xml", 26,
+            long size = cat(NULL, "device_service_files/GetServices_with_capabilities_no_ptz_media2.xml", 28,
                     "%DEVICE_SERVICE_ADDRESS%", device_service_address,
                     "%MEDIA_SERVICE_ADDRESS%", media_service_address,
                     "%MEDIA2_SERVICE_ADDRESS%", media2_service_address,
@@ -221,11 +224,12 @@ int device_get_services()
                     "%RELAY_OUTPUTS%", relay_outputs,
                     "%IMAGING_SERVICE%", imaging_service,
                     "%ANALYTICS_SERVICE%", analytics_service,
-                    "%MEDIA2_CONFIGURATIONS%", media2_configurations);
+                    "%MEDIA2_CONFIGURATIONS%", media2_configurations,
+                    "%SECURE_RTSP_STREAMING%", secure_rtsp_streaming);
 
             output_http_headers(size);
 
-            return cat("stdout", "device_service_files/GetServices_with_capabilities_no_ptz_media2.xml", 26,
+            return cat("stdout", "device_service_files/GetServices_with_capabilities_no_ptz_media2.xml", 28,
                     "%DEVICE_SERVICE_ADDRESS%", device_service_address,
                     "%MEDIA_SERVICE_ADDRESS%", media_service_address,
                     "%MEDIA2_SERVICE_ADDRESS%", media2_service_address,
@@ -238,7 +242,8 @@ int device_get_services()
                     "%RELAY_OUTPUTS%", relay_outputs,
                     "%IMAGING_SERVICE%", imaging_service,
                     "%ANALYTICS_SERVICE%", analytics_service,
-                    "%MEDIA2_CONFIGURATIONS%", media2_configurations);
+                    "%MEDIA2_CONFIGURATIONS%", media2_configurations,
+                    "%SECURE_RTSP_STREAMING%", secure_rtsp_streaming);
 
         } else if ((service_ctx.ptz_node.enable == 1) && (service_ctx.adv_enable_media2 == 0)) {
             long size = cat(NULL, "device_service_files/GetServices_with_capabilities_ptz_no_media2.xml", 24,
@@ -272,7 +277,7 @@ int device_get_services()
                     "%ANALYTICS_SERVICE%", analytics_service);
 
         } else if ((service_ctx.ptz_node.enable == 1) && (service_ctx.adv_enable_media2 == 1)) {
-            long size = cat(NULL, "device_service_files/GetServices_with_capabilities_ptz_media2.xml", 28,
+            long size = cat(NULL, "device_service_files/GetServices_with_capabilities_ptz_media2.xml", 30,
                     "%DEVICE_SERVICE_ADDRESS%", device_service_address,
                     "%MEDIA_SERVICE_ADDRESS%", media_service_address,
                     "%MEDIA2_SERVICE_ADDRESS%", media2_service_address,
@@ -286,11 +291,12 @@ int device_get_services()
                     "%RELAY_OUTPUTS%", relay_outputs,
                     "%IMAGING_SERVICE%", imaging_service,
                     "%ANALYTICS_SERVICE%", analytics_service,
-                    "%MEDIA2_CONFIGURATIONS%", media2_configurations);
+                    "%MEDIA2_CONFIGURATIONS%", media2_configurations,
+                    "%SECURE_RTSP_STREAMING%", secure_rtsp_streaming);
 
             output_http_headers(size);
 
-            return cat("stdout", "device_service_files/GetServices_with_capabilities_ptz_media2.xml", 28,
+            return cat("stdout", "device_service_files/GetServices_with_capabilities_ptz_media2.xml", 30,
                     "%DEVICE_SERVICE_ADDRESS%", device_service_address,
                     "%MEDIA_SERVICE_ADDRESS%", media_service_address,
                     "%MEDIA2_SERVICE_ADDRESS%", media2_service_address,
@@ -304,7 +310,8 @@ int device_get_services()
                     "%RELAY_OUTPUTS%", relay_outputs,
                     "%IMAGING_SERVICE%", imaging_service,
                     "%ANALYTICS_SERVICE%", analytics_service,
-                    "%MEDIA2_CONFIGURATIONS%", media2_configurations);
+                    "%MEDIA2_CONFIGURATIONS%", media2_configurations,
+                    "%SECURE_RTSP_STREAMING%", secure_rtsp_streaming);
         }
     } else {
         if ((service_ctx.ptz_node.enable == 0) && (service_ctx.adv_enable_media2 == 0)) {
