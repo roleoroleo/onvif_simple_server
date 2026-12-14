@@ -86,6 +86,9 @@ char xaddr[1024];
 char address6[INET6_ADDRSTRLEN];
 struct sockaddr_in6 addr_mcast6; /* [FF02::C]:3702 */
 char xaddr6[1024];
+/* IPv4 interface, if the IPv6 scan picks another one (0: none) */
+unsigned int if6x_idx;
+char xaddr6x[1024];
 
 char *message;
 char *message_loop;
@@ -471,6 +474,20 @@ int main(int argc, char **argv)
             log_info("IPv6 address: %s", address6);
             snprintf(tmp6, sizeof(tmp6), "[%s]", address6);
             snprintf(xaddr6, sizeof(xaddr6), xaddr_s, tmp6);
+            if (!if_name && have_v4) {
+                char ifn[IF_NAMESIZE], a6x[INET6_ADDRSTRLEN];
+                if (get_ifname_by_addr(address, ifn, sizeof(ifn)) == 0) {
+                    ifn[strcspn(ifn, ":")] = '\0';  /* alias label, e.g. eth0:1 */
+                    if6x_idx = if_nametoindex(ifn);
+                    if (if6x_idx == if6_idx || get_ip6_address(a6x, sizeof(a6x), ifn) != 0) {
+                        if6x_idx = 0;
+                    } else {
+                        log_info("IPv6 address on %s: %s", ifn, a6x);
+                        snprintf(tmp6, sizeof(tmp6), "[%s]", a6x);
+                        snprintf(xaddr6x, sizeof(xaddr6x), xaddr_s, tmp6);
+                    }
+                }
+            }
         } else {
             log_debug("No global IPv6 address found; IPv6 WSD disabled.");
         }
@@ -602,6 +619,13 @@ int main(int argc, char **argv)
             inet_pton(AF_INET6, MULTICAST_ADDRESS_V6, &addr_mcast6.sin6_addr);
             addr_mcast6.sin6_scope_id = if_idx;
             log_info("IPv6 WSD multicast joined (FF02::C, if_idx=%u).", if_idx);
+            if (if6x_idx) {
+                mr6.ipv6mr_interface = if6x_idx;
+                if (setsockopt(sock, IPPROTO_IPV6, IPV6_JOIN_GROUP, &mr6, sizeof(mr6)) < 0)
+                    if6x_idx = 0;
+                else
+                    log_info("IPv6 WSD multicast joined (FF02::C, if_idx=%u).", if6x_idx);
+            }
         }
     }
 
@@ -694,6 +718,9 @@ int main(int argc, char **argv)
             probe_xaddr = xaddr;
         } else if (xaddr6[0]) {
             probe_xaddr = xaddr6;
+            /* A link-local sender carries the receiving interface in its scope id */
+            if (if6x_idx && ((struct sockaddr_in6 *)&sender)->sin6_scope_id == if6x_idx)
+                probe_xaddr = xaddr6x;
         } else {
             log_debug("IPv6 probe received but IPv6 WSD not configured; ignoring.");
             continue;
