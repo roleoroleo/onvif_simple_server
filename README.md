@@ -638,7 +638,7 @@ GetStreamUri (Media and Media2) ignores the requested protocol and always return
 A client that asks for RTSP over HTTP gets the same url, so the RTSP server must accept RTSP-over-HTTP tunneling on that port.
 Requests for multicast or RTSPS get this url as well.
 Media2 reports SecureRTSPStreaming when the url of any profile starts with `rtsps://`.
-The RTSP server must then offer RTSPS.
+The RTSP server must then offer RTSPS and SRTP.
 
 **PTZ**
 ```
