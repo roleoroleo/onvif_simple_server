@@ -621,10 +621,12 @@ int main(int argc, char **argv)
             log_info("IPv6 WSD multicast joined (FF02::C, if_idx=%u).", if_idx);
             if (if6x_idx) {
                 mr6.ipv6mr_interface = if6x_idx;
-                if (setsockopt(sock, IPPROTO_IPV6, IPV6_JOIN_GROUP, &mr6, sizeof(mr6)) < 0)
+                if (setsockopt(sock, IPPROTO_IPV6, IPV6_JOIN_GROUP, &mr6, sizeof(mr6)) < 0) {
+                    log_warn("Cannot join IPv6 multicast group (if_idx=%u): %s", if6x_idx, strerror(errno));
                     if6x_idx = 0;
-                else
+                } else {
                     log_info("IPv6 WSD multicast joined (FF02::C, if_idx=%u).", if6x_idx);
+                }
             }
         }
     }
