@@ -80,6 +80,7 @@ typedef struct {
     subscription_shm_t subscriptions[MAX_SUBSCRIPTIONS];
     event_shm_t events[MAX_EVENTS];
     event_value_shm_t values[MAX_EVENTS];
+    pid_t lock_owner; // Process that holds the semaphore, 0 if none
 } shm_t;
 
 typedef struct {

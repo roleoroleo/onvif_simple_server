@@ -64,6 +64,7 @@
 #define REBOOT_SYNC_TIMEOUT 180
 
 sem_t *sem_memory_lock = SEM_FAILED;
+static shm_t *sem_memory_area = NULL;  // The shared memory the semaphore guards
 
 /**
  * Open the semaphore that guards the shared memory
@@ -165,6 +166,7 @@ void *create_shared_memory(int create) {
         shm_unlink(SHMOBJ_PATH);
         return NULL;
     }
+    sem_memory_area = (shm_t *) shared_area;
 
     return shared_area;
 }
@@ -185,6 +187,7 @@ void destroy_shared_memory(void *shared_area, int destroy_all)
     }
 
     sem_memory_close(destroy_all);
+    sem_memory_area = NULL;
 
     if (munmap(shared_area, shared_seg_size) != 0) {
         log_error("munmap() failed");
@@ -200,9 +203,18 @@ void destroy_shared_memory(void *shared_area, int destroy_all)
     log_debug("Shared memory segment deallocated correctly");
 }
 
+/**
+ * Take the semaphore that guards the shared memory, waiting at most 5 s
+ * A process that died while it held the semaphore never releases it. When
+ * the wait times out and the holder no longer exists, the caller takes the
+ * semaphore over from it. When the holder still runs, the wait fails.
+ * @return 0 when the caller holds the semaphore, -1 on error: then the
+ * caller must not access the shared memory or call sem_memory_post()
+ */
 int sem_memory_wait()
 {
     struct timespec ts;
+    pid_t owner;
 
     if (sem_memory_lock == SEM_FAILED) {
         log_error("Semaphore not initialized");
@@ -210,19 +222,36 @@ int sem_memory_wait()
     }
     clock_gettime(CLOCK_REALTIME, &ts);
     ts.tv_sec += 5;
-    if (sem_timedwait(sem_memory_lock, &ts) != 0) {
-        log_error("Semaphore wait timed out or failed -- semaphore may be stale");
+    while (sem_timedwait(sem_memory_lock, &ts) != 0) {
+        if (errno == EINTR)
+            continue;
+        owner = (sem_memory_area != NULL) ? sem_memory_area->lock_owner : 0;
+        // Only one of the processes that wait can take the semaphore over
+        if ((owner > 0) && (owner != getpid()) && (kill(owner, 0) != 0) && (errno == ESRCH) &&
+                __sync_bool_compare_and_swap(&sem_memory_area->lock_owner, owner, getpid())) {
+            log_warn("Process %d ended while it held the semaphore, taking it over", (int) owner);
+            return 0;
+        }
+        log_error("Semaphore wait timed out or failed");
         return -1;
     }
+    if (sem_memory_area != NULL)
+        sem_memory_area->lock_owner = getpid();
     return 0;
 }
 
+/**
+ * Release the semaphore taken with a successful sem_memory_wait()
+ * @return 0 on success, -1 on error
+ */
 int sem_memory_post()
 {
     if (sem_memory_lock == SEM_FAILED) {
         log_error("Semaphore not initialized");
         return -1;
     }
+    if (sem_memory_area != NULL)
+        sem_memory_area->lock_owner = 0;
     return sem_post(sem_memory_lock);
 }
 

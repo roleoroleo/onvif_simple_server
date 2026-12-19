@@ -585,7 +585,8 @@ void *sync_events_thread(void *arg)
         // Sync all events
         for(i = 0; i < MAX_SUBSCRIPTIONS; i++) {
             n = 0;
-            sem_memory_wait();
+            if (sem_memory_wait() != 0)
+                continue;
             if (subs_evts->subscriptions[i].push_need_sync == 1) {
                 subs_evts->subscriptions[i].push_need_sync = 0;
                 n = sync_events(i, jobs);
@@ -594,10 +595,11 @@ void *sync_events_thread(void *arg)
             send_queued_notifies(jobs, n);
         }
         // Clean expired_subscriptions
-        sem_memory_wait();
-        clean_expired_subscriptions();
-        check_subscriptions_status();
-        sem_memory_post();
+        if (sem_memory_wait() == 0) {
+            clean_expired_subscriptions();
+            check_subscriptions_status();
+            sem_memory_post();
+        }
         usleep(500 * 1000);
     }
 }
@@ -624,7 +626,9 @@ void described_event_update(int i)
     }
     invalid[i] = 0;
 
-    sem_memory_wait();
+    // On failure the stored value stays old: the next read finds the change again
+    if (sem_memory_wait() != 0)
+        return;
     if (strcmp(v->value, value) == 0) {
         sem_memory_post();
         return;
@@ -723,7 +727,8 @@ int handle_inotify_events(int fd, char *dir)
                         now = time(NULL);
                         sub_count = 0;
                         n = 0;
-                        sem_memory_wait();
+                        if (sem_memory_wait() != 0)
+                            continue;
                         subs_evts->events[i].e_time = now;
                         if (event->mask & IN_CREATE) {
                             subs_evts->events[i].is_on = 1;
@@ -1008,7 +1013,13 @@ int main(int argc, char **argv)  {
         fclose(fLog);
         exit(EXIT_FAILURE);
     }
-    sem_memory_wait();
+    if (sem_memory_wait() != 0) {
+        log_fatal("Unable to lock shared memory.");
+        destroy_shared_memory(subs_evts, 1);
+        unlink(pid_file);
+        fclose(fLog);
+        exit(EXIT_FAILURE);
+    }
     memset(subs_evts, '\0', sizeof(shm_t));
     sem_memory_post();
 
@@ -1053,14 +1064,16 @@ int main(int argc, char **argv)  {
     }
 
     // Current values of the described events, without messages. After the
-    // watch starts, so that no change gets lost.
-    sem_memory_wait();
-    for (i = 0; i < service_ctx.events_num; i++) {
-        if (EVENT_IS_DESCRIBED(&service_ctx.events[i]) &&
-                (read_event_value(service_ctx.events[i].input_file, subs_evts->values[i].value, MAX_EVENT_VALUE) != 0))
-            log_error("Ignoring invalid content of %s", service_ctx.events[i].input_file);
+    // watch starts, so that no change gets lost. On failure the values stay
+    // empty until the files change.
+    if (sem_memory_wait() == 0) {
+        for (i = 0; i < service_ctx.events_num; i++) {
+            if (EVENT_IS_DESCRIBED(&service_ctx.events[i]) &&
+                    (read_event_value(service_ctx.events[i].input_file, subs_evts->values[i].value, MAX_EVENT_VALUE) != 0))
+                log_error("Ignoring invalid content of %s", service_ctx.events[i].input_file);
+        }
+        sem_memory_post();
     }
-    sem_memory_post();
 
     // Create thread to monitor subscriptions->push_need_sync
     pthread_t sync_events_pthread;
@@ -1102,7 +1115,9 @@ int main(int argc, char **argv)  {
                     n = 0;
                     log_info("File %s created", service_ctx.events[i].input_file);
 
-                    sem_memory_wait();
+                    // On failure is_on stays old: the next poll tries again
+                    if (sem_memory_wait() != 0)
+                        continue;
                     subs_evts->events[i].e_time = now;
                     subs_evts->events[i].is_on = ALARM_ON;
 
@@ -1132,7 +1147,9 @@ int main(int argc, char **argv)  {
                     n = 0;
                     log_info("File %s deleted", service_ctx.events[i].input_file);
 
-                    sem_memory_wait();
+                    // On failure is_on stays old: the next poll tries again
+                    if (sem_memory_wait() != 0)
+                        continue;
                     subs_evts->events[i].e_time = now;
                     subs_evts->events[i].is_on = ALARM_OFF;
 
