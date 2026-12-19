@@ -441,10 +441,12 @@ int events_pull_messages()
         return -8;
     }
 
-    // Set temporary termination time += 10 to avoid termination during this function
+    // Set temporary termination time += 10 to avoid termination during this function.
+    // Only extend it: if a later lock fails, the subscription keeps at least its old one.
     time(&now);
     previous_expire_time = subs_evts->subscriptions[sub_index].expire;
-    subs_evts->subscriptions[sub_index].expire = now + timeout_sec + 10;
+    if (previous_expire_time < now + timeout_sec + 10)
+        subs_evts->subscriptions[sub_index].expire = now + timeout_sec + 10;
     sem_memory_post();
 
     // Check if at least 1 message was triggered
