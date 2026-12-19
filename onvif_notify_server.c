@@ -1035,15 +1035,11 @@ int main(int argc, char **argv)  {
         fclose(fLog);
         exit(EXIT_FAILURE);
     }
-    if (sem_memory_wait() != 0) {
-        log_fatal("Unable to lock shared memory.");
-        destroy_shared_memory(subs_evts, 1);
-        unlink(pid_file);
-        fclose(fLog);
-        exit(EXIT_FAILURE);
+    // A new object is already zero filled
+    if (sem_memory_wait() == 0) {
+        memset(subs_evts, '\0', sizeof(shm_t));
+        sem_memory_post();
     }
-    memset(subs_evts, '\0', sizeof(shm_t));
-    sem_memory_post();
 
     // Log events
     for (i = 0; i < service_ctx.events_num; i++) {
