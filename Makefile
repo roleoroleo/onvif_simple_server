@@ -57,19 +57,26 @@ wsd_simple_server: $(OBJECTS_W)
 # Build and run unit tests using the native host compiler.
 # Uses stub mbedTLS headers from test/ so no crypto library is required.
 # The analytics description file tests need json-c.
-test: test/test_utils
+test: test/test_utils test/test_shm_lock
 	./test/test_utils
+	./test/test_shm_lock
 
 test/test_utils: test/test_utils.c test/stubs.c utils.c log.c analytics_desc.c
 	cc -I. -Itest -DHAVE_MBEDTLS -D_GNU_SOURCE -std=c99 \
 		test/test_utils.c test/stubs.c utils.c log.c analytics_desc.c \
 		-ljson-c -lz -lpthread -lrt -o test/test_utils
 
+test/test_shm_lock: test/test_shm_lock.c test/stubs.c utils.c log.c
+	cc -I. -Itest -DHAVE_MBEDTLS -D_GNU_SOURCE -std=c99 \
+		test/test_shm_lock.c test/stubs.c utils.c log.c \
+		-lz -lpthread -lrt -o test/test_shm_lock
+
 clean:
 	rm -f onvif_simple_server
 	rm -f onvif_notify_server
 	rm -f wsd_simple_server
 	rm -f test/test_utils
+	rm -f test/test_shm_lock
 	rm -f $(OBJECTS_O)
 	rm -f $(OBJECTS_N)
 	rm -f $(OBJECTS_W)

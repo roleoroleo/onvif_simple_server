@@ -66,12 +66,15 @@
 sem_t *sem_memory_lock = SEM_FAILED;
 
 /**
- * Open a semaphore
+ * Open the semaphore that guards the shared memory
+ * @param create Set to 1 to start with a new semaphore (onvif_notify_server)
  * @return 0 on success, -1 on error
  */
-int sem_memory_open()
+int sem_memory_open(int create)
 {
-    sem_memory_lock = sem_open(MEM_LOCK_FILE, O_CREAT, S_IRUSR | S_IWUSR, 1);
+    if (create)
+        sem_unlink(MEM_LOCK_FILE);
+    sem_memory_lock = sem_open(MEM_LOCK_FILE, O_CREAT, S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP, 1);
     if (sem_memory_lock == SEM_FAILED) {
         fprintf(stderr, "Error opening semaphore file %s\n", MEM_LOCK_FILE);
         return -1;
@@ -80,15 +83,17 @@ int sem_memory_open()
 }
 
 /**
- * Close a semaphore
+ * Close the semaphore
+ * @param destroy Set to 1 to remove its name too
  */
-void sem_memory_close()
+void sem_memory_close(int destroy)
 {
     if (sem_memory_lock != SEM_FAILED) {
         sem_close(sem_memory_lock);
         sem_memory_lock = SEM_FAILED;
-        sem_unlink(MEM_LOCK_FILE);
     }
+    if (destroy)
+        sem_unlink(MEM_LOCK_FILE);
     return;
 }
 
@@ -154,7 +159,7 @@ void *create_shared_memory(int create) {
     }
     log_debug("Shared memory segment allocated correctly (%d bytes) at address %p", shared_seg_size, shared_area);
 
-    if (sem_memory_open() != 0) {
+    if (sem_memory_open(create) != 0) {
         fprintf(stderr, "Error, could not open semaphore\n") ;
         munmap(shared_area, shared_seg_size);
         shm_unlink(SHMOBJ_PATH);
@@ -179,7 +184,7 @@ void destroy_shared_memory(void *shared_area, int destroy_all)
         return;
     }
 
-    sem_memory_close();
+    sem_memory_close(destroy_all);
 
     if (munmap(shared_area, shared_seg_size) != 0) {
         log_error("munmap() failed");
