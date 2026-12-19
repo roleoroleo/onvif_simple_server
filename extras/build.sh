@@ -6,7 +6,7 @@
 
 INSTALL_DIR="_install"
 export HAVE_MBEDTLS=1
-LIGHTTPD=lighttpd-1.4.73
+LIGHTTPD=lighttpd-1.4.85
 CUR_DIR=$(pwd)
 
 # Don't edit below this line
@@ -22,11 +22,14 @@ mkdir -p $INSTALL_DIR/lib
 mkdir -p $INSTALL_DIR/www/onvif
 
 ### LIGHTTPD ###
-if [ ! -f lighttpd-1.4.73.tar.gz ]; then
+if [ ! -f $LIGHTTPD.tar.gz ]; then
     wget https://download.lighttpd.net/lighttpd/releases-1.4.x/$LIGHTTPD.tar.gz
 fi
 tar zxvf $LIGHTTPD.tar.gz
 cd $LIGHTTPD
+
+# Release tarballs ship no configure script
+./autogen.sh
 
 # Run configure with minimal options
 ./configure --disable-ipv6 --without-pcre2 --without-zlib
