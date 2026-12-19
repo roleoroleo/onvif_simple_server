@@ -308,7 +308,8 @@ int events_pull_messages()
     const char *timeout;
     const char *message_limit;
     int limit, count;
-    time_t now, now_p_timeout, previous_expire_time, expire_time;
+    time_t now, previous_expire_time, expire_time;
+    struct timespec start, ts;
     char iso_str[21];
     char iso_str_2[21];
 
@@ -423,12 +424,14 @@ int events_pull_messages()
     previous_expire_time = subs_evts->subscriptions[sub_index].expire;
     subs_evts->subscriptions[sub_index].expire = now + timeout_sec + 10;
     sem_memory_post();
-    now_p_timeout = now + timeout_sec;
 
     // Check if at least 1 message was triggered
     // or SetSynchronizationPoint request is received
+    // The monotonic clock keeps a wall clock step from changing the wait
+    clock_gettime(CLOCK_MONOTONIC, &start);
+    ts = start;
     at_least_one_message = 0;
-    while ((at_least_one_message == 0) && (now <= now_p_timeout)) {
+    while ((at_least_one_message == 0) && (ts.tv_sec - start.tv_sec <= timeout_sec)) {
         for (i = 0; (i < service_ctx.events_num) && (i < MAX_EVENTS); i++) {
             sem_memory_wait();
             if (subs_evts->events[i].pull_notify & (1 << sub_index)) {
@@ -442,7 +445,7 @@ int events_pull_messages()
             break;
         }
         usleep(100000);
-        time(&now);
+        clock_gettime(CLOCK_MONOTONIC, &ts);
     }
 
     // Set correct termination time
