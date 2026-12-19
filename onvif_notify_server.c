@@ -61,6 +61,15 @@
 
 #define PID_SIZE 32
 
+// A Notify message to send once the semaphore is released
+typedef struct {
+    char reference[CONSUMER_REFERENCE_MAX_SIZE];
+    int alarm_index;
+    time_t e_time;
+    char *property;                // A string literal or NULL
+    char value[MAX_EVENT_VALUE];
+} notify_job_t;
+
 shm_t *subs_evts;
 service_context_t service_ctx;
 
@@ -384,7 +393,7 @@ int send_notify(char *reference, int alarm_index, time_t e_time, char *property,
         return -2;
     }
 
-    /* Bounds connect() and send(): the semaphore is held meanwhile */
+    /* Bounds connect() and send() */
     setsockopt(sockfd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
 
     if (connect(sockfd, res->ai_addr, res->ai_addrlen) != 0) {
@@ -462,15 +471,42 @@ int send_notify(char *reference, int alarm_index, time_t e_time, char *property,
     return 0;
 }
 
-void sync_events(int sub_index)
+/* Queue a Notify for subscription sub_index: copy what it needs from the
+ * shared memory. Call with the semaphore held. */
+static void queue_notify(notify_job_t *jobs, int *n, int sub_index, int alarm_index, time_t e_time,
+        char *property, const char *value)
+{
+    notify_job_t *job = &jobs[(*n)++];
+
+    snprintf(job->reference, sizeof(job->reference), "%s", subs_evts->subscriptions[sub_index].reference);
+    job->alarm_index = alarm_index;
+    job->e_time = e_time;
+    job->property = property;
+    snprintf(job->value, sizeof(job->value), "%s", value);
+}
+
+/* Send the queued Notify messages. Call without the semaphore: a subscriber
+ * that does not answer would otherwise block the CGI requests meanwhile. */
+static void send_queued_notifies(notify_job_t *jobs, int n)
 {
     int i;
+
+    for (i = 0; i < n; i++)
+        send_notify(jobs[i].reference, jobs[i].alarm_index, jobs[i].e_time, jobs[i].property, jobs[i].value);
+}
+
+/* Queue the Notify messages with the initial values for subscription sub_index.
+ * Call with the semaphore held, then send_queued_notifies() without it.
+ * @return the number of queued messages, at most MAX_EVENTS */
+int sync_events(int sub_index, notify_job_t *jobs)
+{
+    int i, n = 0;
     char value[8];
     time_t now;
 
     log_info("Synchronization requested");
 
-    for (i = 0; i < service_ctx.events_num; i++) {
+    for (i = 0; (i < service_ctx.events_num) && (i < MAX_EVENTS); i++) {
 
         // Only properties have an initial state
         if (EVENT_IS_PROPERTY(&service_ctx.events[i]) &&
@@ -487,7 +523,7 @@ void sync_events(int sub_index)
                 now = time(NULL);
                 if (now > subs_evts->subscriptions[sub_index].expire) continue;
 
-                send_notify(subs_evts->subscriptions[sub_index].reference, i, now, "Initialized",
+                queue_notify(jobs, &n, sub_index, i, now, "Initialized",
                         EVENT_IS_DESCRIBED(&service_ctx.events[i]) ? subs_evts->values[i].value : value);
             }
             log_debug("Event %d matches topic expression %s", i, subs_evts->subscriptions[sub_index].topic_expression);
@@ -495,6 +531,7 @@ void sync_events(int sub_index)
     }
 
     log_info("Synchronization done");
+    return n;
 }
 
 void clean_expired_subscriptions()
@@ -541,23 +578,28 @@ void check_subscriptions_status()
 
 void *sync_events_thread(void *arg)
 {
-    int i;
+    int i, n;
+    notify_job_t jobs[MAX_EVENTS];
 
     while (!exit_main) {
         // Sync all events
         for(i = 0; i < MAX_SUBSCRIPTIONS; i++) {
-            sem_memory_wait();
+            n = 0;
+            if (sem_memory_wait() != 0)
+                continue;
             if (subs_evts->subscriptions[i].push_need_sync == 1) {
                 subs_evts->subscriptions[i].push_need_sync = 0;
-                sync_events(i);
+                n = sync_events(i, jobs);
             }
             sem_memory_post();
+            send_queued_notifies(jobs, n);
         }
         // Clean expired_subscriptions
-        sem_memory_wait();
-        clean_expired_subscriptions();
-        check_subscriptions_status();
-        sem_memory_post();
+        if (sem_memory_wait() == 0) {
+            clean_expired_subscriptions();
+            check_subscriptions_status();
+            sem_memory_post();
+        }
         usleep(500 * 1000);
     }
 }
@@ -573,6 +615,8 @@ void described_event_update(int i)
     char value[MAX_EVENT_VALUE];
     time_t now;
     int j, sub_count = 0;
+    notify_job_t jobs[MAX_SUBSCRIPTIONS];
+    int n = 0;
 
     if (read_event_value(e->input_file, value, sizeof(value)) != 0) {
         if (!invalid[i])
@@ -582,7 +626,9 @@ void described_event_update(int i)
     }
     invalid[i] = 0;
 
-    sem_memory_wait();
+    // On failure the stored value stays old: the next read finds the change again
+    if (sem_memory_wait() != 0)
+        return;
     if (strcmp(v->value, value) == 0) {
         sem_memory_post();
         return;
@@ -608,9 +654,10 @@ void described_event_update(int i)
         if (subs_evts->subscriptions[j].used == SUB_PULL)
             subs_evts->events[i].pull_notify |= (1 << j);
         else
-            send_notify(subs_evts->subscriptions[j].reference, i, now, e->non_property ? NULL : "Changed", value);
+            queue_notify(jobs, &n, j, i, now, e->non_property ? NULL : "Changed", value);
     }
     sem_memory_post();
+    send_queued_notifies(jobs, n);
     log_debug("%d notification subscriptions for %s file", sub_count, e->input_file);
 }
 
@@ -627,6 +674,8 @@ int handle_inotify_events(int fd, char *dir)
     ssize_t len;
     int i, j;
     int sub_count;
+    int n;
+    notify_job_t jobs[MAX_SUBSCRIPTIONS];
     char input_file[1024], value[8];
     time_t now;
     char *ptr;
@@ -677,7 +726,9 @@ int handle_inotify_events(int fd, char *dir)
                     if (!EVENT_IS_DESCRIBED(&service_ctx.events[i]) && (strcmp(service_ctx.events[i].input_file, input_file) == 0)) {
                         now = time(NULL);
                         sub_count = 0;
-                        sem_memory_wait();
+                        n = 0;
+                        if (sem_memory_wait() != 0)
+                            continue;
                         subs_evts->events[i].e_time = now;
                         if (event->mask & IN_CREATE) {
                             subs_evts->events[i].is_on = 1;
@@ -698,10 +749,11 @@ int handle_inotify_events(int fd, char *dir)
                                 // Check if subscription is expired
                                 if (now > subs_evts->subscriptions[j].expire) continue;
                                 sub_count++;
-                                send_notify(subs_evts->subscriptions[j].reference, i, subs_evts->events[i].e_time, "Changed", value);
+                                queue_notify(jobs, &n, j, i, subs_evts->events[i].e_time, "Changed", value);
                             }
                         }
                         sem_memory_post();
+                        send_queued_notifies(jobs, n);
                         log_debug("%d notification subscriptions for %s file", sub_count, service_ctx.events[i].input_file);
                     }
                 }
@@ -744,6 +796,8 @@ int main(int argc, char **argv)  {
 
     time_t now;
     int sub_count;
+    int n;
+    notify_job_t jobs[MAX_SUBSCRIPTIONS];
 
     conf_file = (char *) malloc((strlen(DEFAULT_CONF_FILE) + 1) * sizeof(char));
     snprintf(conf_file, strlen(DEFAULT_CONF_FILE) + 1, "%s", DEFAULT_CONF_FILE);
@@ -959,9 +1013,11 @@ int main(int argc, char **argv)  {
         fclose(fLog);
         exit(EXIT_FAILURE);
     }
-    sem_memory_wait();
-    memset(subs_evts, '\0', sizeof(shm_t));
-    sem_memory_post();
+    // A new object is already zero filled
+    if (sem_memory_wait() == 0) {
+        memset(subs_evts, '\0', sizeof(shm_t));
+        sem_memory_post();
+    }
 
     // Log events
     for (i = 0; i < service_ctx.events_num; i++) {
@@ -1004,14 +1060,16 @@ int main(int argc, char **argv)  {
     }
 
     // Current values of the described events, without messages. After the
-    // watch starts, so that no change gets lost.
-    sem_memory_wait();
-    for (i = 0; i < service_ctx.events_num; i++) {
-        if (EVENT_IS_DESCRIBED(&service_ctx.events[i]) &&
-                (read_event_value(service_ctx.events[i].input_file, subs_evts->values[i].value, MAX_EVENT_VALUE) != 0))
-            log_error("Ignoring invalid content of %s", service_ctx.events[i].input_file);
+    // watch starts, so that no change gets lost. On failure the values stay
+    // empty until the files change.
+    if (sem_memory_wait() == 0) {
+        for (i = 0; i < service_ctx.events_num; i++) {
+            if (EVENT_IS_DESCRIBED(&service_ctx.events[i]) &&
+                    (read_event_value(service_ctx.events[i].input_file, subs_evts->values[i].value, MAX_EVENT_VALUE) != 0))
+                log_error("Ignoring invalid content of %s", service_ctx.events[i].input_file);
+        }
+        sem_memory_post();
     }
-    sem_memory_post();
 
     // Create thread to monitor subscriptions->push_need_sync
     pthread_t sync_events_pthread;
@@ -1050,9 +1108,12 @@ int main(int argc, char **argv)  {
                 if ((subs_evts->events[i].is_on != ALARM_ON) && (acc == 0)) {
                     now = time(NULL);
                     sub_count = 0;
+                    n = 0;
                     log_info("File %s created", service_ctx.events[i].input_file);
 
-                    sem_memory_wait();
+                    // On failure is_on stays old: the next poll tries again
+                    if (sem_memory_wait() != 0)
+                        continue;
                     subs_evts->events[i].e_time = now;
                     subs_evts->events[i].is_on = ALARM_ON;
 
@@ -1069,18 +1130,22 @@ int main(int argc, char **argv)  {
                             // Check if subscription is expired
                             if (now > subs_evts->subscriptions[j].expire) continue;
                             sub_count++;
-                            send_notify(subs_evts->subscriptions[j].reference, i, subs_evts->events[i].e_time, "Changed", "true");
+                            queue_notify(jobs, &n, j, i, subs_evts->events[i].e_time, "Changed", "true");
                         }
                     }
                     sem_memory_post();
+                    send_queued_notifies(jobs, n);
                     log_debug("%d notification subscriptions for %s file", sub_count, service_ctx.events[i].input_file);
 
                 } else if ((subs_evts->events[i].is_on != ALARM_OFF) && (acc != 0)) {
                     now = time(NULL);
                     sub_count = 0;
+                    n = 0;
                     log_info("File %s deleted", service_ctx.events[i].input_file);
 
-                    sem_memory_wait();
+                    // On failure is_on stays old: the next poll tries again
+                    if (sem_memory_wait() != 0)
+                        continue;
                     subs_evts->events[i].e_time = now;
                     subs_evts->events[i].is_on = ALARM_OFF;
 
@@ -1097,10 +1162,11 @@ int main(int argc, char **argv)  {
                             // Check if subscription is expired
                             if (now > subs_evts->subscriptions[j].expire) continue;
                             sub_count++;
-                            send_notify(subs_evts->subscriptions[j].reference, i, subs_evts->events[i].e_time, "Changed", "false");
+                            queue_notify(jobs, &n, j, i, subs_evts->events[i].e_time, "Changed", "false");
                         }
                     }
                     sem_memory_post();
+                    send_queued_notifies(jobs, n);
                     log_debug("%d notification subscriptions for %s file", sub_count, service_ctx.events[i].input_file);
                 }
             }
