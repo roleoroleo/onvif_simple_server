@@ -46,6 +46,7 @@ But usually is enough to work with an onvif client.
 ### Create a working example with lighttpd
 - Open extras folder
 - Customize `build.sh` script, if you want
+- Install autoconf, automake, libtool and pkg-config (needed to build lighttpd)
 - Run `./build.sh`
 - Copy the content of the `_install` folder to `/usr/local`
 - Run `/usr/local/bin/lighttpd -f /usr/local/etc/lighttpd.conf`
