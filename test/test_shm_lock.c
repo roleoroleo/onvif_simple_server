@@ -3,7 +3,8 @@
  *
  * The test process plays onvif_notify_server, forked children play CGI
  * requests. The tests use the real names of the shared memory object and
- * of the semaphore: do not run them while onvif_notify_server runs.
+ * of the semaphore: while onvif_notify_server runs they stop at the start
+ * and leave it alone.
  *
  * Build: see Makefile target 'test'
  * Run:   make test
@@ -192,11 +193,11 @@ int main(void)
 
     printf("Running shared memory lock tests\n");
 
-    /* Remove what an interrupted run left */
-    shm_unlink("/onvif_subscription");
+    /* Fails, and touches nothing, while onvif_notify_server runs */
     s = (shm_t *) create_shared_memory(1);
     if (s == NULL) {
-        printf("  FAIL  cannot create the shared memory\n");
+        printf("  FAIL  cannot create the shared memory: stop onvif_notify_server,\n"
+               "        or remove /dev/shm/onvif_subscription left by an interrupted run\n");
         return 1;
     }
 
