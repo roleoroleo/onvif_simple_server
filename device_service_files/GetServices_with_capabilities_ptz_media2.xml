@@ -134,7 +134,7 @@
                                                    RTP_RTSP_TCP="true"
                                                    NonAggregateControl="false"
                                                    AutoStartMulticast="false"
-                                                   SecureRTSPStreaming="false"/>
+                                                   SecureRTSPStreaming="%SECURE_RTSP_STREAMING%"/>
                     </tr2:Capabilities>
                 </tds:Capabilities>
                 <tds:Version>

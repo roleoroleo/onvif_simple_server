@@ -637,6 +637,8 @@ Without `sync_point_command` the request is acknowledged and nothing else happen
 GetStreamUri (Media and Media2) ignores the requested protocol and always returns the `url` of the profile.
 A client that asks for RTSP over HTTP gets the same url, so the RTSP server must accept RTSP-over-HTTP tunneling on that port.
 Requests for multicast or RTSPS get this url as well.
+Media2 reports SecureRTSPStreaming when the url of any profile starts with `rtsps://`.
+The RTSP server must then offer RTSPS and SRTP.
 
 **PTZ**
 ```

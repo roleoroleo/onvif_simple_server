@@ -74,6 +74,19 @@ static const char *profile_of(const char *token)
     return name;
 }
 
+const char *media2_secure_rtsp_streaming()
+{
+    int i;
+
+    for (i = 0; i < service_ctx.profiles_num; i++) {
+        if ((service_ctx.profiles[i].url != NULL) &&
+                (strncasecmp(service_ctx.profiles[i].url, "rtsps://", 8) == 0))
+            return "true";
+    }
+
+    return "false";
+}
+
 int media2_get_service_capabilities()
 {
     char cap[256];
@@ -97,13 +110,15 @@ int media2_get_service_capabilities()
         snprintf(cap + strlen(cap), sizeof(cap) - strlen(cap), "%s", " Metadata Analytics");
     }
 
-    long size = cat(NULL, "media2_service_files/GetServiceCapabilities.xml", 2,
-            "%CAPABILITIES%", cap);
+    long size = cat(NULL, "media2_service_files/GetServiceCapabilities.xml", 4,
+            "%CAPABILITIES%", cap,
+            "%SECURE_RTSP_STREAMING%", media2_secure_rtsp_streaming());
 
     output_http_headers(size);
 
-    return cat("stdout", "media2_service_files/GetServiceCapabilities.xml", 2,
-            "%CAPABILITIES%", cap);
+    return cat("stdout", "media2_service_files/GetServiceCapabilities.xml", 4,
+            "%CAPABILITIES%", cap,
+            "%SECURE_RTSP_STREAMING%", media2_secure_rtsp_streaming());
 }
 
 typedef struct {
