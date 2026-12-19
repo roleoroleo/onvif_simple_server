@@ -424,7 +424,7 @@ IPv6 is auto-detected.
 
 IPv6 is gracefully degraded: if the IPv6 multicast join fails, the server continues in IPv4-only mode.
 
-Auto-detection for IPv6 scans interfaces via `getifaddrs`, preferring a global unicast address over link-local. The routing-table connect trick used for IPv4 does not work here: Linux requires `sin6_scope_id != 0` for link-local multicast destinations such as `FF02::C`. On multi-homed systems use `-i`.
+Auto-detection for IPv6 scans interfaces via `getifaddrs`, preferring a global unicast address over link-local. The routing-table connect trick used for IPv4 does not work here: Linux requires `sin6_scope_id != 0` for link-local multicast destinations such as `FF02::C`. Without `-i`, the group is also joined on the IPv4 interface if the scan picked another one. On multi-homed systems use `-i`.
 
 Note: `onvif_simple_server` IPv6 advertising is tracked separately.
 
