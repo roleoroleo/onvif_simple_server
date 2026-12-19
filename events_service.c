@@ -161,17 +161,17 @@ int events_create_pull_point_subscription()
             break;
         }
     }
-    sem_memory_post();
     sub_index = i;
     if (sub_index == MAX_SUBSCRIPTIONS) {
+        sem_memory_post();
+        destroy_shared_memory((void *) subs_evts, 0);
         log_error("Reached the maximum number of subscriptions");
         send_fault("events_service", "Receiver", "wsntw:SubscribeCreationFailedFault", "wsntw:SubscribeCreationFailedFault", "Subscribe creation failed fault", "");
         return -4;
     }
 
-    // Force notification with Property "Initialized"
-    if (lock_shared_memory(subs_evts) != 0)
-        return LOCK_FAILED;
+    // Force notification with Property "Initialized". In the same locked
+    // section: a subscription exists only once it is complete.
     for (i = 0; (i < service_ctx.events_num) && (i < MAX_EVENTS); i++) {
         if (!EVENT_IS_PROPERTY(&service_ctx.events[i])) {
             // No initial state: the subscription gets the changes from now on
@@ -655,23 +655,19 @@ int events_subscribe()
                     snprintf(subs_evts->subscriptions[i].topic_expression, sizeof(subs_evts->subscriptions[i].topic_expression), "%s", te);
                 }
             }
+            // Force notification with Property "Initialized"
+            subs_evts->subscriptions[i].push_need_sync = 1;
             break;
         }
     }
     sem_memory_post();
+    destroy_shared_memory((void *) subs_evts, 0);
     sub_index = i;
     if (sub_index == MAX_SUBSCRIPTIONS) {
         log_error("Reached the maximum number of subscriptions");
         send_fault("events_service", "Receiver", "wsntw:SubscribeCreationFailedFault", "wsntw:SubscribeCreationFailedFault", "Subscribe creation failed fault", "");
         return -5;
     }
-
-    // Force notification with Property "Initialized"
-    if (lock_shared_memory(subs_evts) != 0)
-        return LOCK_FAILED;
-    subs_evts->subscriptions[sub_index].push_need_sync = 1;
-    sem_memory_post();
-    destroy_shared_memory((void *) subs_evts, 0);
 
     snprintf(events_service_address, sizeof(events_service_address), "%s/onvif/events_service?sub=%d", service_ctx.base_url, subscription_id);
 
