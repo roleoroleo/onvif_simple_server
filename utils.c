@@ -215,6 +215,8 @@ int sem_memory_wait()
 {
     struct timespec ts;
     pid_t owner;
+    // Ready before the wait: the pid must be stored as soon as it ends
+    pid_t self = getpid();
 
     if (sem_memory_lock == SEM_FAILED) {
         log_error("Semaphore not initialized");
@@ -227,8 +229,8 @@ int sem_memory_wait()
             continue;
         owner = (sem_memory_area != NULL) ? sem_memory_area->lock_owner : 0;
         // Only one of the processes that wait can take the semaphore over
-        if ((owner > 0) && (owner != getpid()) && (kill(owner, 0) != 0) && (errno == ESRCH) &&
-                __sync_bool_compare_and_swap(&sem_memory_area->lock_owner, owner, getpid())) {
+        if ((owner > 0) && (owner != self) && (kill(owner, 0) != 0) && (errno == ESRCH) &&
+                __sync_bool_compare_and_swap(&sem_memory_area->lock_owner, owner, self)) {
             log_warn("Process %d ended while it held the semaphore, taking it over", (int) owner);
             return 0;
         }
@@ -236,7 +238,7 @@ int sem_memory_wait()
         return -1;
     }
     if (sem_memory_area != NULL)
-        sem_memory_area->lock_owner = getpid();
+        sem_memory_area->lock_owner = self;
     return 0;
 }
 
