@@ -71,8 +71,6 @@ typedef struct {
 } notify_job_t;
 
 shm_t *subs_evts;
-// Keeps the Notify messages of the two threads in order, see notify_section_begin()
-static pthread_mutex_t notify_mutex = PTHREAD_MUTEX_INITIALIZER;
 service_context_t service_ctx;
 
 // Global variables
@@ -497,31 +495,8 @@ static void send_queued_notifies(notify_job_t *jobs, int n)
         send_notify(jobs[i].reference, jobs[i].alarm_index, jobs[i].e_time, jobs[i].property, jobs[i].value);
 }
 
-/* Take the semaphore for a section that queues Notify messages.
- * notify_mutex keeps the two threads of the daemon apart from here to the end
- * of their sends: otherwise an old Initialized could follow a newer Changed.
- * The CGI requests do not take it, so a slow subscriber does not block them.
- * @return 0 on success, -1 on error: then do not call notify_section_end() */
-static int notify_section_begin(void)
-{
-    pthread_mutex_lock(&notify_mutex);
-    if (sem_memory_wait() != 0) {
-        pthread_mutex_unlock(&notify_mutex);
-        return -1;
-    }
-    return 0;
-}
-
-/* Release the semaphore, send the queued Notify messages and end the section */
-static void notify_section_end(notify_job_t *jobs, int n)
-{
-    sem_memory_post();
-    send_queued_notifies(jobs, n);
-    pthread_mutex_unlock(&notify_mutex);
-}
-
 /* Queue the Notify messages with the initial values for subscription sub_index.
- * Call between notify_section_begin() and notify_section_end().
+ * Call with the semaphore held, then send_queued_notifies() without it.
  * @return the number of queued messages, at most MAX_EVENTS */
 int sync_events(int sub_index, notify_job_t *jobs)
 {
@@ -610,13 +585,14 @@ void *sync_events_thread(void *arg)
         // Sync all events
         for(i = 0; i < MAX_SUBSCRIPTIONS; i++) {
             n = 0;
-            if (notify_section_begin() != 0)
+            if (sem_memory_wait() != 0)
                 continue;
             if (subs_evts->subscriptions[i].push_need_sync == 1) {
                 subs_evts->subscriptions[i].push_need_sync = 0;
                 n = sync_events(i, jobs);
             }
-            notify_section_end(jobs, n);
+            sem_memory_post();
+            send_queued_notifies(jobs, n);
         }
         // Clean expired_subscriptions
         if (sem_memory_wait() == 0) {
@@ -651,10 +627,10 @@ void described_event_update(int i)
     invalid[i] = 0;
 
     // On failure the stored value stays old: the next read finds the change again
-    if (notify_section_begin() != 0)
+    if (sem_memory_wait() != 0)
         return;
     if (strcmp(v->value, value) == 0) {
-        notify_section_end(jobs, 0);
+        sem_memory_post();
         return;
     }
     now = time(NULL);
@@ -680,7 +656,8 @@ void described_event_update(int i)
         else
             queue_notify(jobs, &n, j, i, now, e->non_property ? NULL : "Changed", value);
     }
-    notify_section_end(jobs, n);
+    sem_memory_post();
+    send_queued_notifies(jobs, n);
     log_debug("%d notification subscriptions for %s file", sub_count, e->input_file);
 }
 
@@ -750,7 +727,7 @@ int handle_inotify_events(int fd, char *dir)
                         now = time(NULL);
                         sub_count = 0;
                         n = 0;
-                        if (notify_section_begin() != 0)
+                        if (sem_memory_wait() != 0)
                             continue;
                         subs_evts->events[i].e_time = now;
                         if (event->mask & IN_CREATE) {
@@ -775,7 +752,8 @@ int handle_inotify_events(int fd, char *dir)
                                 queue_notify(jobs, &n, j, i, subs_evts->events[i].e_time, "Changed", value);
                             }
                         }
-                        notify_section_end(jobs, n);
+                        sem_memory_post();
+                        send_queued_notifies(jobs, n);
                         log_debug("%d notification subscriptions for %s file", sub_count, service_ctx.events[i].input_file);
                     }
                 }
@@ -1134,7 +1112,7 @@ int main(int argc, char **argv)  {
                     log_info("File %s created", service_ctx.events[i].input_file);
 
                     // On failure is_on stays old: the next poll tries again
-                    if (notify_section_begin() != 0)
+                    if (sem_memory_wait() != 0)
                         continue;
                     subs_evts->events[i].e_time = now;
                     subs_evts->events[i].is_on = ALARM_ON;
@@ -1155,7 +1133,8 @@ int main(int argc, char **argv)  {
                             queue_notify(jobs, &n, j, i, subs_evts->events[i].e_time, "Changed", "true");
                         }
                     }
-                    notify_section_end(jobs, n);
+                    sem_memory_post();
+                    send_queued_notifies(jobs, n);
                     log_debug("%d notification subscriptions for %s file", sub_count, service_ctx.events[i].input_file);
 
                 } else if ((subs_evts->events[i].is_on != ALARM_OFF) && (acc != 0)) {
@@ -1165,7 +1144,7 @@ int main(int argc, char **argv)  {
                     log_info("File %s deleted", service_ctx.events[i].input_file);
 
                     // On failure is_on stays old: the next poll tries again
-                    if (notify_section_begin() != 0)
+                    if (sem_memory_wait() != 0)
                         continue;
                     subs_evts->events[i].e_time = now;
                     subs_evts->events[i].is_on = ALARM_OFF;
@@ -1186,7 +1165,8 @@ int main(int argc, char **argv)  {
                             queue_notify(jobs, &n, j, i, subs_evts->events[i].e_time, "Changed", "false");
                         }
                     }
-                    notify_section_end(jobs, n);
+                    sem_memory_post();
+                    send_queued_notifies(jobs, n);
                     log_debug("%d notification subscriptions for %s file", sub_count, service_ctx.events[i].input_file);
                 }
             }
