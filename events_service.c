@@ -42,6 +42,25 @@ shm_t *subs_evts;
  * exhaustion by clients supplying an unbounded <Timeout> value. */
 #define MAX_PULLMESSAGES_TIMEOUT_SEC 60
 
+/* Returned when the semaphore of the shared memory cannot be taken */
+#define LOCK_FAILED -10
+
+/**
+ * Take the semaphore of the shared memory. On failure close the shared
+ * memory and answer with a fault: the caller must only return LOCK_FAILED.
+ * The semaphore is not released then: it was not taken.
+ * @param subs_evts The shared memory
+ * @return 0 on success, -1 on error
+ */
+static int lock_shared_memory(shm_t *subs_evts)
+{
+    if (sem_memory_wait() == 0)
+        return 0;
+    destroy_shared_memory((void *) subs_evts, 0);
+    send_action_failed_fault("events_service", LOCK_FAILED);
+    return -1;
+}
+
 int events_get_service_capabilities()
 {
     char ebasesubscription[8], epullpoint[8], emaxpullpoints[4];
@@ -118,7 +137,8 @@ int events_create_pull_point_subscription()
         send_fault("events_service", "Receiver", "wsntw:UnableToCreatePullPointFault", "wsntw:UnableToCreatePullPointFault", "Unable to create pull point", "");
         return -3;
     }
-    sem_memory_wait();
+    if (lock_shared_memory(subs_evts) != 0)
+        return LOCK_FAILED;
     subscription_id = 0;
     for (i = 0; i < MAX_SUBSCRIPTIONS; i++) {
         if (subscription_id < subs_evts->subscriptions[i].id) {
@@ -150,7 +170,8 @@ int events_create_pull_point_subscription()
     }
 
     // Force notification with Property "Initialized"
-    sem_memory_wait();
+    if (lock_shared_memory(subs_evts) != 0)
+        return LOCK_FAILED;
     for (i = 0; (i < service_ctx.events_num) && (i < MAX_EVENTS); i++) {
         if (!EVENT_IS_PROPERTY(&service_ctx.events[i])) {
             // No initial state: the subscription gets the changes from now on
@@ -395,7 +416,8 @@ int events_pull_messages()
     }
 
     // Find subscription index
-    sem_memory_wait();
+    if (lock_shared_memory(subs_evts) != 0)
+        return LOCK_FAILED;
     sub_index = -1;
     for (i = 0; i < MAX_SUBSCRIPTIONS; i++) {
         if (subs_evts->subscriptions[i].id == sub_id) {
@@ -433,7 +455,8 @@ int events_pull_messages()
     at_least_one_message = 0;
     while ((at_least_one_message == 0) && (ts.tv_sec - start.tv_sec <= timeout_sec)) {
         for (i = 0; (i < service_ctx.events_num) && (i < MAX_EVENTS); i++) {
-            sem_memory_wait();
+            if (lock_shared_memory(subs_evts) != 0)
+                return LOCK_FAILED;
             if (subs_evts->events[i].pull_notify & (1 << sub_index)) {
                 at_least_one_message = 1;
                 sem_memory_post();
@@ -450,7 +473,8 @@ int events_pull_messages()
 
     // Set correct termination time
     time(&now);
-    sem_memory_wait();
+    if (lock_shared_memory(subs_evts) != 0)
+        return LOCK_FAILED;
     if (previous_expire_time > now + timeout_sec) {
         subs_evts->subscriptions[sub_index].expire = previous_expire_time;
     } else {
@@ -461,7 +485,8 @@ int events_pull_messages()
     to_iso_date(iso_str, sizeof(iso_str), now);
     to_iso_date(iso_str_2, sizeof(iso_str_2), expire_time);
 
-    sem_memory_wait();
+    if (lock_shared_memory(subs_evts) != 0)
+        return LOCK_FAILED;
     count = collect_pull_messages(subs_evts, sub_index, limit, now, msgs);
     sem_memory_post();
     destroy_shared_memory((void *) subs_evts, 0);
@@ -608,7 +633,8 @@ int events_subscribe()
         send_action_failed_fault("events_service", -4);
         return -4;
     }
-    sem_memory_wait();
+    if (lock_shared_memory(subs_evts) != 0)
+        return LOCK_FAILED;
     subscription_id = 0;
     for (i = 0; i < MAX_SUBSCRIPTIONS; i++) {
         if (subscription_id < subs_evts->subscriptions[i].id) {
@@ -641,7 +667,8 @@ int events_subscribe()
     }
 
     // Force notification with Property "Initialized"
-    sem_memory_wait();
+    if (lock_shared_memory(subs_evts) != 0)
+        return LOCK_FAILED;
     subs_evts->subscriptions[sub_index].push_need_sync = 1;
     sem_memory_post();
     destroy_shared_memory((void *) subs_evts, 0);
@@ -738,7 +765,8 @@ int events_renew()
     }
 
     // Find subscription
-    sem_memory_wait();
+    if (lock_shared_memory(subs_evts) != 0)
+        return LOCK_FAILED;
     sub_index = -1;
     for (i = 0; i < MAX_SUBSCRIPTIONS; i++) {
         if (subs_evts->subscriptions[i].id == sub_id) {
@@ -917,7 +945,8 @@ int events_unsubscribe()
     }
 
     // Find subscription
-    sem_memory_wait();
+    if (lock_shared_memory(subs_evts) != 0)
+        return LOCK_FAILED;
     sub_index = -1;
     for (i = 0; i < MAX_SUBSCRIPTIONS; i++) {
         if (subs_evts->subscriptions[i].id == sub_id) {
@@ -988,7 +1017,8 @@ int events_set_synchronization_point()
     }
 
     // Find subscription
-    sem_memory_wait();
+    if (lock_shared_memory(subs_evts) != 0)
+        return LOCK_FAILED;
     sub_index = -1;
     for (i = 0; i < MAX_SUBSCRIPTIONS; i++) {
         if (subs_evts->subscriptions[i].id == sub_id) {
