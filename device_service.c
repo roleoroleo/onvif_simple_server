@@ -525,6 +525,9 @@ int device_system_reboot()
     int ret;
     pthread_t reboot_pthread;
 
+    if (service_ctx.adv_disable_reboot == 1)
+        return send_action_not_supported_fault("device_service");
+
     long size = cat(NULL, "device_service_files/SystemReboot.xml", 0);
 
     output_http_headers(size);
