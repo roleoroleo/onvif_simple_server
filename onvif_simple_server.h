@@ -160,6 +160,7 @@ typedef struct {
     int adv_fault_if_unknown;
     int adv_fault_if_set;
     int adv_synology_nvr;
+    int adv_disable_reboot;          /* refuse SystemReboot */
 
     char *factory_default_command;   /* SetSystemFactoryDefault hook; NULL = op not supported */
     char *sync_point_command;        /* SetSynchronizationPoint hook; NULL = request only acknowledged */

@@ -155,6 +155,7 @@ int process_conf_file(char *file)
     service_ctx.adv_fault_if_unknown = 0;
     service_ctx.adv_fault_if_set = 0;
     service_ctx.adv_synology_nvr = 0;
+    service_ctx.adv_disable_reboot = 0;
     service_ctx.profiles = NULL;
     service_ctx.profiles_num = 0;
     service_ctx.scopes = NULL;
@@ -317,6 +318,9 @@ int process_conf_file(char *file)
         } else if (strcasecmp(param, "adv_synology_nvr") == 0) {
             if (strcasecmp(value, "1") == 0)
                 service_ctx.adv_synology_nvr = 1;
+        } else if (strcasecmp(param, "adv_disable_reboot") == 0) {
+            if (strcasecmp(value, "1") == 0)
+                service_ctx.adv_disable_reboot = 1;
         } else if (strcasecmp(param, "factory_default_command") == 0) {
             if (dup_str(&service_ctx.factory_default_command, value) != 0)
                 return -2;
@@ -1087,6 +1091,7 @@ int process_json_conf_file(char *file)
     service_ctx.adv_fault_if_unknown = 0;
     service_ctx.adv_fault_if_set = 0;
     service_ctx.adv_synology_nvr = 0;
+    service_ctx.adv_disable_reboot = 0;
     service_ctx.profiles = NULL;
     service_ctx.profiles_num = 0;
     service_ctx.scopes = NULL;
@@ -1188,6 +1193,7 @@ int process_json_conf_file(char *file)
     get_bool_from_json(&(service_ctx.adv_fault_if_unknown), json_file, "adv_fault_if_unknown");
     get_bool_from_json(&(service_ctx.adv_fault_if_set), json_file, "adv_fault_if_set");
     get_bool_from_json(&(service_ctx.adv_synology_nvr), json_file, "adv_synology_nvr");
+    get_bool_from_json(&(service_ctx.adv_disable_reboot), json_file, "adv_disable_reboot");
 
     // Apply sane defaults for required fields if not provided in config
     if (service_ctx.manufacturer == NULL) {
@@ -1279,6 +1285,7 @@ int process_json_conf_file(char *file)
     log_debug("adv_fault_if_unknown: %d", service_ctx.adv_fault_if_unknown);
     log_debug("adv_fault_if_set: %d", service_ctx.adv_fault_if_set);
     log_debug("adv_synology_nvr: %d", service_ctx.adv_synology_nvr);
+    log_debug("adv_disable_reboot: %d", service_ctx.adv_disable_reboot);
     log_debug("");
 
     // Load profiles from main configuration file
@@ -1790,6 +1797,7 @@ void print_conf_help()
     fprintf(stderr, "\tadv_fault_if_unknown=0\n");
     fprintf(stderr, "\tadv_fault_if_set=0\n");
     fprintf(stderr, "\tadv_synology_nvr=0\n");
+    fprintf(stderr, "\tadv_disable_reboot=0\n");
     fprintf(stderr, "\t#Shell command run on SetSystemFactoryDefault (empty = operation not supported)\n");
     fprintf(stderr, "\tfactory_default_command=\n");
     fprintf(stderr, "\t#Shell command run on SetSynchronizationPoint (empty = request is only acknowledged)\n");
