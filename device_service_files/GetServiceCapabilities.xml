@@ -25,7 +25,7 @@
                               X.509Token="false"
                               SAMLToken="false"
                               KerberosToken="false"
-                              UsernameToken="false"
+                              UsernameToken="true"
                               HttpDigest="false"
                               RELToken="false"
                               MaxUsers="0"
