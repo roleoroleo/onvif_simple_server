@@ -184,6 +184,10 @@ int events_create_pull_point_subscription()
             subs_evts->events[i].pull_send_initialized |= (1 << sub_index);
             subs_evts->events[i].pull_notify |= (1 << sub_index);
             log_debug("Event %d matches topic expression %s", i, subs_evts->subscriptions[sub_index].topic_expression);
+        } else {
+            // The slot's previous owner may have left this property pending
+            subs_evts->events[i].pull_send_initialized &= ~(1 << sub_index);
+            subs_evts->events[i].pull_notify &= ~(1 << sub_index);
         }
     }
     sem_memory_post();
