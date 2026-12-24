@@ -1336,7 +1336,7 @@ void b64_decode(unsigned char *input, unsigned int input_size, unsigned char *ou
 void b64_encode(unsigned char *input, unsigned int input_size, unsigned char *output, unsigned long *output_size)
 {
 #ifdef HAVE_WOLFSSL
-    word32 olen;
+    word32 olen = *output_size;
     Base64_Encode_NoNl((const unsigned char*) input, input_size, output, &olen);
     *output_size = olen;
 #else
