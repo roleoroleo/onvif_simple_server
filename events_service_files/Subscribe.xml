@@ -4,7 +4,7 @@
                    xmlns:wsnt="http://docs.oasis-open.org/wsn/b-2">
     <SOAP-ENV:Header>
         <wsa:MessageID>uuid:%MSG_UUID%</wsa:MessageID>
-        <wsa:RelatesTo>%REL_TO_UUID%</wsa:RelatesTo>
+        %RELATES_TO%
         <wsa:To SOAP-ENV:mustUnderstand="1">http://www.w3.org/2005/08/addressing/anonymous</wsa:To>
         <wsa:Action SOAP-ENV:mustUnderstand="1">http://docs.oasis-open.org/wsn/bw-2/NotificationProducer/SubscribeResponse</wsa:Action>
     </SOAP-ENV:Header>

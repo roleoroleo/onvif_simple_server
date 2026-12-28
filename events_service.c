@@ -523,6 +523,39 @@ int events_pull_messages()
     return total_size;
 }
 
+/*
+ * Builds the optional <wsa:RelatesTo> header element for a response.
+ *
+ * WS-Addressing only requires a request MessageID when ReplyTo or FaultTo is
+ * present, and RelatesTo is only required in a reply to a request that had one.
+ * A client that sends neither (the common case for Renew and Unsubscribe on a
+ * subscription manager) is valid, so a missing MessageID must not fail the call:
+ * the response simply omits RelatesTo.
+ *
+ * The request value is copied into the XML reply, so only a plain identifier is
+ * echoed (URN/UUID characters, bounded length); anything else is dropped rather
+ * than escaped.
+ */
+static void build_relates_to(char *out, size_t out_size, const char *message_id)
+{
+    size_t i, len;
+
+    out[0] = '\0';
+    if (message_id == NULL)
+        return;
+    len = strlen(message_id);
+    if ((len == 0) || (len > 200))
+        return;
+    for (i = 0; i < len; i++) {
+        char ch = message_id[i];
+        if (!(((ch >= '0') && (ch <= '9')) || ((ch >= 'a') && (ch <= 'z')) ||
+                ((ch >= 'A') && (ch <= 'Z')) || (ch == ':') || (ch == '-') ||
+                (ch == '.') || (ch == '_')))
+            return;
+    }
+    snprintf(out, out_size, "<wsa:RelatesTo>%s</wsa:RelatesTo>", message_id);
+}
+
 int events_subscribe()
 {
     const char *address;
@@ -532,7 +565,7 @@ int events_subscribe()
     const char *te;
     const char *mc;
     char msg_uuid[UUID_LEN + 1];
-    const char *relates_to_uuid;
+    char relates_to[256];
     time_t now, expire_time;
     char iso_str[21];
     char iso_str_2[21];
@@ -679,12 +712,7 @@ int events_subscribe()
 
     gen_uuid(msg_uuid);
 
-    relates_to_uuid = get_element("MessageID", "Header");
-    if (relates_to_uuid == NULL) {
-        log_error("No MessageID element for Subscribe method");
-        send_action_failed_fault("events_service", -6);
-        return -6;
-    }
+    build_relates_to(relates_to, sizeof(relates_to), get_element("MessageID", "Header"));
 
     to_iso_date(iso_str, sizeof(iso_str), now);
     to_iso_date(iso_str_2, sizeof(iso_str_2), expire_time);
@@ -693,7 +721,7 @@ int events_subscribe()
 
     long size = cat(NULL, "events_service_files/Subscribe.xml", 10,
         "%MSG_UUID%", msg_uuid,
-        "%REL_TO_UUID%", relates_to_uuid,
+        "%RELATES_TO%", relates_to,
         "%REFERENCE%", events_service_address,
         "%CURRENT_TIME%", iso_str,
         "%TERMINATION_TIME%", iso_str_2);
@@ -702,7 +730,7 @@ int events_subscribe()
 
     return cat("stdout", "events_service_files/Subscribe.xml", 10,
         "%MSG_UUID%", msg_uuid,
-        "%REL_TO_UUID%", relates_to_uuid,
+        "%RELATES_TO%", relates_to,
         "%REFERENCE%", events_service_address,
         "%CURRENT_TIME%", iso_str,
         "%TERMINATION_TIME%", iso_str_2);
@@ -712,7 +740,7 @@ int events_renew()
 {
     const char *tt;
     char msg_uuid[UUID_LEN + 1];
-    const char *relates_to_uuid;
+    char relates_to[256];
     time_t now, expire_time;
     char iso_str[21];
     char iso_str_2[21];
@@ -796,12 +824,7 @@ int events_renew()
     destroy_shared_memory((void *) subs_evts, 0);
 
     gen_uuid(msg_uuid);
-    relates_to_uuid = get_element("MessageID", "Header");
-    if (relates_to_uuid == NULL) {
-        log_error("No MessageID element for Renew method");
-        send_action_failed_fault("events_service", -8);
-        return -7;
-    }
+    build_relates_to(relates_to, sizeof(relates_to), get_element("MessageID", "Header"));
 
     to_iso_date(iso_str, sizeof(iso_str), now);
     to_iso_date(iso_str_2, sizeof(iso_str_2), expire_time);
@@ -810,7 +833,7 @@ int events_renew()
 
     long size = cat(NULL, "events_service_files/Renew.xml", 8,
         "%MSG_UUID%", msg_uuid,
-        "%REL_TO_UUID%", relates_to_uuid,
+        "%RELATES_TO%", relates_to,
         "%CURRENT_TIME%", iso_str,
         "%TERMINATION_TIME%", iso_str_2);
 
@@ -818,7 +841,7 @@ int events_renew()
 
     return cat("stdout", "events_service_files/Renew.xml", 8,
         "%MSG_UUID%", msg_uuid,
-        "%REL_TO_UUID%", relates_to_uuid,
+        "%RELATES_TO%", relates_to,
         "%CURRENT_TIME%", iso_str,
         "%TERMINATION_TIME%", iso_str_2);
 }
