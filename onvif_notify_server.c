@@ -297,10 +297,11 @@ static int is_refused_callback_addr(const struct sockaddr *sa)
 int send_notify(char *reference, int alarm_index, time_t e_time, char *property, char *value)
 {
     char host[256];     /* bare host for getaddrinfo (no brackets) */
-    char host_hdr[264]; /* Host header value: [addr] for IPv6, addr for IPv4 */
+    char host_hdr[272]; /* Host header value: host or [addr], with a non-default port */
     char page[1024];
     char port_str[8];
     int port = 80;
+    int default_port;
     char header_fmt[] = "POST %s HTTP/1.1\r\nHost: %s\r\nContent-Type: application/soap+xml\r\nContent-Length: %s\r\nConnection: close\r\n\r\n";
     char *header;
     char *message;
@@ -318,6 +319,7 @@ int send_notify(char *reference, int alarm_index, time_t e_time, char *property,
 
     if (strncmp("https", reference, 5) == 0)
         port = 443;
+    default_port = port;
 
     /* Parse URL: skip scheme:// then handle IPv6 bracket notation */
     p = strstr(reference, "://");
@@ -366,6 +368,12 @@ int send_notify(char *reference, int alarm_index, time_t e_time, char *property,
     if (page[0] == '\0') snprintf(page, sizeof(page), "%s", "/");
 
     snprintf(port_str, sizeof(port_str), "%d", port);
+
+    // HTTP/1.1: Host carries the port unless it is the scheme's default
+    if (port != default_port) {
+        hlen = strlen(host_hdr);
+        snprintf(&host_hdr[hlen], sizeof(host_hdr) - hlen, ":%d", port);
+    }
 
     log_debug("Sending notify message to %s - host %s - port %d - page %s",
               reference, host, port, page);
