@@ -415,6 +415,18 @@ int main(int argc, char ** argv)
             security.password = get_element("Password", "Header");
             if (security.password != NULL) {
                 log_debug("Security: password = ********");
+                /* The password is a digest only when its Type says so; the
+                 * WS-UsernameToken Profile default (no Type) is PasswordText,
+                 * which this server never accepts (onvif-tt SECURITY-1-1-1). */
+                ezxml_t pw_node = get_element_ptr(NULL, "Password", "Header");
+                const char *pw_type = (pw_node != NULL) ? get_attribute(pw_node, "Type") : NULL;
+                static const char digest_suffix[] = "#PasswordDigest";
+                size_t pw_type_len = (pw_type != NULL) ? strlen(pw_type) : 0;
+                if (pw_type_len < sizeof(digest_suffix) - 1 ||
+                        strcmp(pw_type + pw_type_len - (sizeof(digest_suffix) - 1), digest_suffix) != 0) {
+                    log_error("Password Type is not PasswordDigest");
+                    auth_error = 2;
+                }
             } else {
                 auth_error = 2;
             }
