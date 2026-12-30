@@ -4,7 +4,7 @@
                    xmlns:tt="http://www.onvif.org/ver10/schema">
     <SOAP-ENV:Body>
         <tr2:GetVideoEncoderConfigurationsResponse>
-            <tr2:Configurations Profile="High" GovLength="40" token="%PROFILE0%_VideoEncoderToken">
+            <tr2:Configurations Profile="%H264PROFILE_HIGH%" GovLength="40" token="%PROFILE0%_VideoEncoderToken">
                 <tt:Name>%PROFILE0%_VideoEncoder</tt:Name>
                 <tt:UseCount>1</tt:UseCount>
                 <tt:Encoding>%VIDEO_ENCODING_HIGH%</tt:Encoding>

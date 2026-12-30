@@ -144,7 +144,7 @@ static long get_profile_configurations(char *dest, int h, const config_types_t *
     char stmp_w[16], stmp_h[16], stmp_fps[16];
     char audio_enc[16], video_enc[16];
     char min_x[256], max_x[256], min_y[256], max_y[256], min_z[256], max_z[256];
-    char *h264profile[] = { "High", "Main" };
+    char *h264profile[] = { service_ctx.h264_profile, "Main" };
     int vsrc = get_video_source_index();
     long size;
 
@@ -478,7 +478,7 @@ int media2_get_video_encoder_configurations()
             snprintf(stmp_fps_h, sizeof(stmp_fps_h), "%d", service_ctx.profiles[0].framerate > 0 ? service_ctx.profiles[0].framerate : 30);
             set_video_codec(video_enc_h, 16, service_ctx.profiles[0].type, 2);
             long size = cat(NULL, "media2_service_files/GetVideoEncoderConfigurations.xml", 12,
-                    "%H264PROFILE%", "High",
+                    "%H264PROFILE%", service_ctx.h264_profile,
                     "%PROFILE%", service_ctx.profiles[0].name,
                     "%WIDTH%", stmp_w_h,
                     "%HEIGHT%", stmp_h_h,
@@ -488,7 +488,7 @@ int media2_get_video_encoder_configurations()
             output_http_headers(size);
 
             return cat("stdout", "media2_service_files/GetVideoEncoderConfigurations.xml", 12,
-                    "%H264PROFILE%", "High",
+                    "%H264PROFILE%", service_ctx.h264_profile,
                     "%PROFILE%", service_ctx.profiles[0].name,
                     "%WIDTH%", stmp_w_h,
                     "%HEIGHT%", stmp_h_h,
@@ -504,7 +504,8 @@ int media2_get_video_encoder_configurations()
             snprintf(stmp_fps_l, sizeof(stmp_fps_l), "%d", service_ctx.profiles[1].framerate > 0 ? service_ctx.profiles[1].framerate : 30);
             set_video_codec(video_enc_h, 16, service_ctx.profiles[0].type, 2);
             set_video_codec(video_enc_l, 16, service_ctx.profiles[1].type, 2);
-            long size = cat(NULL, "media2_service_files/GetVideoEncoderConfigurations_both.xml", 20,
+            long size = cat(NULL, "media2_service_files/GetVideoEncoderConfigurations_both.xml", 22,
+                        "%H264PROFILE_HIGH%", service_ctx.h264_profile,
                         "%PROFILE0%", service_ctx.profiles[0].name,
                         "%PROFILE1%", service_ctx.profiles[1].name,
                         "%WIDTH_HIGH%", stmp_w_h,
@@ -518,7 +519,8 @@ int media2_get_video_encoder_configurations()
 
             output_http_headers(size);
 
-            return cat("stdout", "media2_service_files/GetVideoEncoderConfigurations_both.xml", 20,
+            return cat("stdout", "media2_service_files/GetVideoEncoderConfigurations_both.xml", 22,
+                        "%H264PROFILE_HIGH%", service_ctx.h264_profile,
                         "%PROFILE0%", service_ctx.profiles[0].name,
                         "%PROFILE1%", service_ctx.profiles[1].name,
                         "%WIDTH_HIGH%", stmp_w_h,
@@ -538,7 +540,7 @@ int media2_get_video_encoder_configurations()
         snprintf(stmp_fps_h, sizeof(stmp_fps_h), "%d", service_ctx.profiles[0].framerate > 0 ? service_ctx.profiles[0].framerate : 30);
         set_video_codec(video_enc_h, 16, service_ctx.profiles[0].type, 2);
         long size = cat(NULL, "media2_service_files/GetVideoEncoderConfigurations.xml", 12,
-                "%H264PROFILE%", "High",
+                "%H264PROFILE%", service_ctx.h264_profile,
                 "%PROFILE%", service_ctx.profiles[0].name,
                 "%WIDTH%", stmp_w_h,
                 "%HEIGHT%", stmp_h_h,
@@ -548,7 +550,7 @@ int media2_get_video_encoder_configurations()
         output_http_headers(size);
 
         return cat("stdout", "media2_service_files/GetVideoEncoderConfigurations.xml", 12,
-                "%H264PROFILE%", "High",
+                "%H264PROFILE%", service_ctx.h264_profile,
                 "%PROFILE%", service_ctx.profiles[0].name,
                 "%WIDTH%", stmp_w_h,
                 "%HEIGHT%", stmp_h_h,
@@ -610,7 +612,7 @@ int media2_get_video_encoder_configuration_options()
         long size = cat(NULL, "media2_service_files/GetVideoEncoderConfigurationOptions.xml", 8,
                 "%WIDTH%", stmp_w,
                 "%HEIGHT%", stmp_h,
-                "%H264PROFILE%", "High",
+                "%H264PROFILE%", service_ctx.h264_profile,
                 "%VIDEO_ENCODING%", video_enc);
 
         output_http_headers(size);
@@ -618,7 +620,7 @@ int media2_get_video_encoder_configuration_options()
         return cat("stdout", "media2_service_files/GetVideoEncoderConfigurationOptions.xml", 8,
                 "%WIDTH%", stmp_w,
                 "%HEIGHT%", stmp_h,
-                "%H264PROFILE%", "High",
+                "%H264PROFILE%", service_ctx.h264_profile,
                 "%VIDEO_ENCODING%", video_enc);
 
     } else if ((service_ctx.profiles_num == 2) &&

@@ -151,7 +151,7 @@ int media_get_compatible_video_source_configurations()
             "%PROFILES_NUM%", profiles_num,
             "%WIDTH%", stmp_w,
             "%HEIGHT%", stmp_h,
-            "%PROFILE_TYPE", "High");
+            "%PROFILE_TYPE", service_ctx.h264_profile);
 
     output_http_headers(size);
 
@@ -159,7 +159,7 @@ int media_get_compatible_video_source_configurations()
             "%PROFILES_NUM%", profiles_num,
             "%WIDTH%", stmp_w,
             "%HEIGHT%", stmp_h,
-            "%PROFILE_TYPE", "High");
+            "%PROFILE_TYPE", service_ctx.h264_profile);
 }
 
 int media_get_video_source_configuration_options()
@@ -260,7 +260,7 @@ int media_get_profiles()
                     "%PROFILE%", service_ctx.profiles[0].name,
                     "%WIDTH%", stmp_w,
                     "%HEIGHT%", stmp_h,
-                    "%H264PROFILE%", "High",
+                    "%H264PROFILE%", service_ctx.h264_profile,
                     "%BITRATE%", stmp_br,
                     "%FRAMERATE%", stmp_fps,
                     "%ENCODING%", video_enc_h);
@@ -321,7 +321,7 @@ int media_get_profiles()
                     "%PROFILE%", service_ctx.profiles[0].name,
                     "%WIDTH%", stmp_w,
                     "%HEIGHT%", stmp_h,
-                    "%H264PROFILE%", "High",
+                    "%H264PROFILE%", service_ctx.h264_profile,
                     "%BITRATE%", stmp_br,
                     "%FRAMERATE%", stmp_fps,
                     "%ENCODING%", video_enc_h);
@@ -470,7 +470,7 @@ int media_get_profile()
                     "%PROFILE%", profile_token,
                     "%WIDTH%", stmp_w,
                     "%HEIGHT%", stmp_h,
-                    "%H264PROFILE%", "High",
+                    "%H264PROFILE%", service_ctx.h264_profile,
                     "%BITRATE%", stmp_br,
                     "%FRAMERATE%", stmp_fps,
                     "%ENCODING%", video_enc_h);
@@ -591,7 +591,8 @@ int media_get_video_encoder_configurations()
         char enc_h[16];
         set_video_codec(enc_h, 16, service_ctx.profiles[0].type, 1);
         char *tmpl = "media_service_files/GetVideoEncoderConfigurations_high.xml";
-        long size = cat(NULL, tmpl, 12,
+        long size = cat(NULL, tmpl, 14,
+                "%H264PROFILE%", service_ctx.h264_profile,
                 "%PROFILE0%", service_ctx.profiles[0].name,
                 "%WIDTH_HIGH%", stmp_w_h,
                 "%HEIGHT_HIGH%", stmp_h_h,
@@ -601,7 +602,8 @@ int media_get_video_encoder_configurations()
 
         output_http_headers(size);
 
-        return cat("stdout", tmpl, 12,
+        return cat("stdout", tmpl, 14,
+                "%H264PROFILE%", service_ctx.h264_profile,
                 "%PROFILE0%", service_ctx.profiles[0].name,
                 "%WIDTH_HIGH%", stmp_w_h,
                 "%HEIGHT_HIGH%", stmp_h_h,
@@ -623,7 +625,8 @@ int media_get_video_encoder_configurations()
         set_video_codec(enc_h, 16, service_ctx.profiles[0].type, 1);
         set_video_codec(enc_l, 16, service_ctx.profiles[1].type, 1);
         char *tmpl = "media_service_files/GetVideoEncoderConfigurations_both.xml";
-        long size = cat(NULL, tmpl, 24,
+        long size = cat(NULL, tmpl, 26,
+                    "%H264PROFILE_HIGH%", service_ctx.h264_profile,
                     "%PROFILE0%", service_ctx.profiles[0].name,
                     "%PROFILE1%", service_ctx.profiles[1].name,
                     "%WIDTH_HIGH%", stmp_w_h,
@@ -639,7 +642,8 @@ int media_get_video_encoder_configurations()
 
         output_http_headers(size);
 
-        return cat("stdout", tmpl, 24,
+        return cat("stdout", tmpl, 26,
+                    "%H264PROFILE_HIGH%", service_ctx.h264_profile,
                     "%PROFILE0%", service_ctx.profiles[0].name,
                     "%PROFILE1%", service_ctx.profiles[1].name,
                     "%WIDTH_HIGH%", stmp_w_h,
@@ -683,7 +687,7 @@ int media_get_video_encoder_configuration()
                 "%PROFILE%", service_ctx.profiles[0].name,
                 "%WIDTH%", stmp_w_h,
                 "%HEIGHT%", stmp_h_h,
-                "%PROFILE_TYPE%", "High",
+                "%PROFILE_TYPE%", service_ctx.h264_profile,
                 "%BITRATE%", stmp_br,
                 "%FRAMERATE%", stmp_fps,
                 "%ENCODING%", enc0);
@@ -694,7 +698,7 @@ int media_get_video_encoder_configuration()
                 "%PROFILE%", service_ctx.profiles[0].name,
                 "%WIDTH%", stmp_w_h,
                 "%HEIGHT%", stmp_h_h,
-                "%PROFILE_TYPE%", "High",
+                "%PROFILE_TYPE%", service_ctx.h264_profile,
                 "%BITRATE%", stmp_br,
                 "%FRAMERATE%", stmp_fps,
                 "%ENCODING%", enc0);
@@ -758,7 +762,7 @@ int media_get_compatible_video_encoder_configurations()
                 "%PROFILE%", profile_token,
                 "%WIDTH%", stmp_w_h,
                 "%HEIGHT%", stmp_h_h,
-                "%PROFILE_TYPE%", "High",
+                "%PROFILE_TYPE%", service_ctx.h264_profile,
                 "%ENCODING%", cenc0);
 
         output_http_headers(size);
@@ -767,7 +771,7 @@ int media_get_compatible_video_encoder_configurations()
                 "%PROFILE%", profile_token,
                 "%WIDTH%", stmp_w_h,
                 "%HEIGHT%", stmp_h_h,
-                "%PROFILE_TYPE%", "High",
+                "%PROFILE_TYPE%", service_ctx.h264_profile,
                 "%ENCODING%", cenc0);
 
     } else if ((service_ctx.profiles_num == 2) &&
@@ -832,7 +836,7 @@ int media_get_video_encoder_configuration_options()
                 "%WIDTH%", stmp_w,
                 "%HEIGHT%", stmp_h,
                 "%FRAMERATE%", stmp_fps,
-                "%PROFILE%", "High");
+                "%PROFILE%", service_ctx.h264_profile);
 
         output_http_headers(size);
 
@@ -840,7 +844,7 @@ int media_get_video_encoder_configuration_options()
                 "%WIDTH%", stmp_w,
                 "%HEIGHT%", stmp_h,
                 "%FRAMERATE%", stmp_fps,
-                "%PROFILE%", "High");
+                "%PROFILE%", service_ctx.h264_profile);
 
     } else if ((service_ctx.profiles_num == 2) && profile_idx == 1) {
 

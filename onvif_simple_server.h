@@ -161,6 +161,7 @@ typedef struct {
     int adv_fault_if_set;
     int adv_synology_nvr;
     int adv_disable_reboot;          /* refuse SystemReboot */
+    char h264_profile[16];           /* advertised for the first H.264 profile */
 
     char *factory_default_command;   /* SetSystemFactoryDefault hook; NULL = op not supported */
     char *sync_point_command;        /* SetSynchronizationPoint hook; NULL = request only acknowledged */
