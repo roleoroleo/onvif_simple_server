@@ -533,26 +533,14 @@ int events_pull_messages()
  * the response simply omits RelatesTo.
  *
  * The request value is copied into the XML reply, so only a plain identifier is
- * echoed (URN/UUID characters, bounded length); anything else is dropped rather
+ * echoed (see is_plain(), bounded length); anything else is dropped rather
  * than escaped.
  */
 static void build_relates_to(char *out, size_t out_size, const char *message_id)
 {
-    size_t i, len;
-
     out[0] = '\0';
-    if (message_id == NULL)
+    if (!is_plain(message_id, 200))
         return;
-    len = strlen(message_id);
-    if ((len == 0) || (len > 200))
-        return;
-    for (i = 0; i < len; i++) {
-        char ch = message_id[i];
-        if (!(((ch >= '0') && (ch <= '9')) || ((ch >= 'a') && (ch <= 'z')) ||
-                ((ch >= 'A') && (ch <= 'Z')) || (ch == ':') || (ch == '-') ||
-                (ch == '.') || (ch == '_')))
-            return;
-    }
     snprintf(out, out_size, "<wsa:RelatesTo>%s</wsa:RelatesTo>", message_id);
 }
 
