@@ -120,6 +120,16 @@ static void check_analytics_conf()
     }
 }
 
+/* The value is copied into XML replies: accept only the ONVIF enumeration. */
+static int set_h264_profile(const char *value)
+{
+    if ((strcmp(value, "Baseline") != 0) && (strcmp(value, "Main") != 0)
+            && (strcmp(value, "Extended") != 0) && (strcmp(value, "High") != 0))
+        return -1;
+    strcpy(service_ctx.h264_profile, value);
+    return 0;
+}
+
 int process_conf_file(char *file)
 {
     FILE *fF;
@@ -156,6 +166,7 @@ int process_conf_file(char *file)
     service_ctx.adv_fault_if_set = 0;
     service_ctx.adv_synology_nvr = 0;
     service_ctx.adv_disable_reboot = 0;
+    strcpy(service_ctx.h264_profile, "High");
     service_ctx.profiles = NULL;
     service_ctx.profiles_num = 0;
     service_ctx.scopes = NULL;
@@ -321,6 +332,11 @@ int process_conf_file(char *file)
         } else if (strcasecmp(param, "adv_disable_reboot") == 0) {
             if (strcasecmp(value, "1") == 0)
                 service_ctx.adv_disable_reboot = 1;
+        } else if (strcasecmp(param, "h264_profile") == 0) {
+            if (set_h264_profile(value) != 0) {
+                log_error("Wrong option: %s", line);
+                return -2;
+            }
         } else if (strcasecmp(param, "factory_default_command") == 0) {
             if (dup_str(&service_ctx.factory_default_command, value) != 0)
                 return -2;
@@ -1092,6 +1108,7 @@ int process_json_conf_file(char *file)
     service_ctx.adv_fault_if_set = 0;
     service_ctx.adv_synology_nvr = 0;
     service_ctx.adv_disable_reboot = 0;
+    strcpy(service_ctx.h264_profile, "High");
     service_ctx.profiles = NULL;
     service_ctx.profiles_num = 0;
     service_ctx.scopes = NULL;
@@ -1194,6 +1211,12 @@ int process_json_conf_file(char *file)
     get_bool_from_json(&(service_ctx.adv_fault_if_set), json_file, "adv_fault_if_set");
     get_bool_from_json(&(service_ctx.adv_synology_nvr), json_file, "adv_synology_nvr");
     get_bool_from_json(&(service_ctx.adv_disable_reboot), json_file, "adv_disable_reboot");
+    char *h264_profile = NULL;
+    if (get_string_from_json(&h264_profile, json_file, "h264_profile") == 0 && h264_profile != NULL) {
+        if (set_h264_profile(h264_profile) != 0)
+            log_error("Wrong h264_profile: %s", h264_profile);
+        free(h264_profile);
+    }
 
     // Apply sane defaults for required fields if not provided in config
     if (service_ctx.manufacturer == NULL) {
@@ -1798,6 +1821,7 @@ void print_conf_help()
     fprintf(stderr, "\tadv_fault_if_set=0\n");
     fprintf(stderr, "\tadv_synology_nvr=0\n");
     fprintf(stderr, "\tadv_disable_reboot=0\n");
+    fprintf(stderr, "\th264_profile=High\n");
     fprintf(stderr, "\t#Shell command run on SetSystemFactoryDefault (empty = operation not supported)\n");
     fprintf(stderr, "\tfactory_default_command=\n");
     fprintf(stderr, "\t#Shell command run on SetSynchronizationPoint (empty = request is only acknowledged)\n");

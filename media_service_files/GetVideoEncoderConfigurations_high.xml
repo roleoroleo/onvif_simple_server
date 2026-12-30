@@ -20,7 +20,7 @@
                 </tt:RateControl>
                 <tt:H264>
                     <tt:GovLength>40</tt:GovLength>
-                    <tt:H264Profile>High</tt:H264Profile>
+                    <tt:H264Profile>%H264PROFILE%</tt:H264Profile>
                 </tt:H264>
                 <tt:Multicast>
                     <tt:Address>
