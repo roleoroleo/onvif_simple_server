@@ -120,14 +120,19 @@ static void check_analytics_conf()
     }
 }
 
-/* The value is copied into XML replies: accept only the ONVIF enumeration. */
+/* The value is copied into XML replies: store the ONVIF spelling. */
 static int set_h264_profile(const char *value)
 {
-    if ((strcmp(value, "Baseline") != 0) && (strcmp(value, "Main") != 0)
-            && (strcmp(value, "Extended") != 0) && (strcmp(value, "High") != 0))
-        return -1;
-    strcpy(service_ctx.h264_profile, value);
-    return 0;
+    static const char *names[] = { "Baseline", "Main", "Extended", "High" };
+    int i;
+
+    for (i = 0; i < 4; i++) {
+        if (strcasecmp(value, names[i]) == 0) {
+            strcpy(service_ctx.h264_profile, names[i]);
+            return 0;
+        }
+    }
+    return -1;
 }
 
 int process_conf_file(char *file)
@@ -333,10 +338,8 @@ int process_conf_file(char *file)
             if (strcasecmp(value, "1") == 0)
                 service_ctx.adv_disable_reboot = 1;
         } else if (strcasecmp(param, "h264_profile") == 0) {
-            if (set_h264_profile(value) != 0) {
+            if (set_h264_profile(value) != 0)
                 log_error("Wrong option: %s", line);
-                return -2;
-            }
         } else if (strcasecmp(param, "factory_default_command") == 0) {
             if (dup_str(&service_ctx.factory_default_command, value) != 0)
                 return -2;
