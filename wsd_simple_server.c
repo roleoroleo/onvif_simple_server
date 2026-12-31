@@ -548,6 +548,12 @@ int main(int argc, char **argv)
             setsockopt(sock, IPPROTO_IPV6, IPV6_V6ONLY, &no, sizeof(no));
         setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
 
+        /* One instance runs per interface and all of them bind the same port, so
+         * without this each one also receives (and answers, with its own XAddr)
+         * probes that arrived on another interface. */
+        if (if_name && setsockopt(sock, SOL_SOCKET, SO_BINDTODEVICE, if_name, strlen(if_name)) < 0)
+            log_warn("Cannot bind the socket to %s: %s", if_name, strerror(errno));
+
         if (sock_family == AF_INET6) {
             struct sockaddr_in6 bind6;
             memset(&bind6, 0, sizeof(bind6));
