@@ -297,6 +297,7 @@ Brief explanation of some parameters:
 | adv_fault_if_set | try to set to 1 if your ONVIF client is not able to connect to the device |
 | adv_synology_nvr | try to set to 1 to improve compatibility, if you are using a Synology NVR |
 | adv_disable_reboot | set to 1 to refuse SystemReboot with an ActionNotSupported fault |
+| h264_profile | H.264 profile advertised for the first profile: Baseline, Main, Extended or High (default) |
 | imaging_set_command | the binary command run on SetImagingSettings, see below (empty = settings are read-only) |
 | imaging_focus_command | the binary command run on Move and Stop, see below (empty = no focus control is advertised) |
 | imaging_status_command | optional command for GetStatus, see below (empty = the focus status is reported as UNKNOWN) |
